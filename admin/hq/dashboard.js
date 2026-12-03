@@ -80,6 +80,70 @@ async function laden() {
   }
 }
 
+// ---------- Omzet (laatste afgesloten maand uit Tiller, tabel hq_omzet_mes) ----------
+const MAANDEN = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+const maandNaam = m => MAANDEN[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4);
+async function omzet() {
+  const doel = el('dash-omzet');
+  try {
+    const rows = await q(client.from('hq_omzet_mes').select('mes,datos').order('mes', { ascending: false }).limit(2));
+    if (!rows.length) { doel.replaceChildren(); el('omzet-titel').hidden = true; return; }
+    el('omzet-titel').hidden = false;
+    const [m, vorige] = rows, d = m.datos;
+    el('omzet-titel').textContent = 'Omzet ' + maandNaam(m.mes) + ' (Tiller)';
+    const dagen = d.dias || [];
+    const gem = dagen.length ? Math.round(d.bruto / dagen.length) : 0;
+    const beste = dagen.reduce((a, b) => (b.bruto > (a?.bruto ?? -1) ? b : a), null);
+    const dagNaam = f => new Date(f + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    let verschil = '';
+    if (vorige?.datos?.bruto) {
+      const pct = (d.bruto - vorige.datos.bruto) / vorige.datos.bruto * 100;
+      verschil = (pct >= 0 ? '▲ +' : '▼ ') + pct.toFixed(1).replace('.', ',') + ' % t.o.v. ' + maandNaam(vorige.mes);
+    }
+    const p = d.pagos || {};
+    const kaartPct = d.bruto ? Math.round((p.CARD || 0) / ((p.CARD || 0) + (p.CASH || 0)) * 100) : 0;
+    const kaarten = document.createElement('div');
+    kaarten.className = 'metrics';
+    kaarten.append(
+      kaart(eur(d.bruto), 'Omzet incl. IVA', (verschil ? verschil + ' · ' : '') + 'excl. IVA ' + eur(d.neto) + ' · IVA ' + eur(d.iva)),
+      kaart(eur(gem), 'Gemiddeld per open dag', dagen.length + ' dagen open'),
+      kaart(beste ? eur(beste.bruto) : '—', 'Beste dag', beste ? dagNaam(beste.fecha) : ''),
+      kaart(kaartPct + ' %', 'Met kaart betaald', 'kaart ' + eur(p.CARD || 0) + ' · contant ' + eur(p.CASH || 0)),
+    );
+    // staafjes per dag
+    const max = Math.max(1, ...dagen.map(x => x.bruto));
+    const staaf = document.createElement('div'); staaf.className = 'dagen';
+    for (const x of dagen) {
+      const c = document.createElement('div'); c.className = 'd' + (x === beste ? ' top' : '');
+      c.title = dagNaam(x.fecha) + ': ' + eur(x.bruto);
+      const b = document.createElement('div'); b.className = 'b'; b.style.height = Math.round(x.bruto / max * 100) + '%';
+      const l = document.createElement('span'); l.textContent = Number(x.fecha.slice(8));
+      c.append(b, l); staaf.append(c);
+    }
+    const links = document.createElement('article'); links.className = 'panel';
+    const h1 = document.createElement('h3'); h1.textContent = 'Omzet per dag (incl. IVA)';
+    links.append(h1, staaf);
+    const rechts = document.createElement('article'); rechts.className = 'panel';
+    const h2 = document.createElement('h3'); h2.textContent = 'Best verkocht (omzet)';
+    const ul = document.createElement('ul'); ul.className = 'toplijst';
+    for (const t of (d.top || []).slice(0, 6)) {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.textContent = t.nombre + ' · ' + Math.round(t.cantidad) + '×';
+      const v = document.createElement('b'); v.textContent = eur(t.bruto);
+      li.append(n, v); ul.append(li);
+    }
+    rechts.append(h2, ul);
+    const grid = document.createElement('div'); grid.className = 'grid2'; grid.append(links, rechts);
+    const bron = document.createElement('p'); bron.className = 'bron';
+    bron.textContent = 'Bron: Tiller-maandexport' + (d.controle?.dagen_niet_sluitend?.length ? ' · let op: ' + d.controle.dagen_niet_sluitend.map(dagNaam).join(', ') + ' sluit niet helemaal aan (betalingen ≠ omzet)' : '');
+    doel.replaceChildren(kaarten, grid, bron);
+  } catch {
+    doel.replaceChildren(); el('omzet-titel').hidden = true;
+  }
+}
+el('control-refresh').addEventListener('click', omzet);
+void omzet();
+
 el('control-refresh').addEventListener('click', laden);
 await laden();
 setInterval(() => { if (!document.hidden) void laden(); }, 60000);
