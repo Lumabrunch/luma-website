@@ -380,13 +380,12 @@ el('drawing-file').addEventListener('change', async event => {
 });
 const buildingView = createBuildingView(el('gebouw'));
 function showView() {
-  const overview = !location.hash || location.hash === '#gebouw';
   const restaurant = location.hash === '#restaurant';
-  const control = location.hash === '#controle';
-  el('gebouw').hidden = !overview;
+  const office = ['#kantoor','#overzicht','#register'].includes(location.hash);
+  const overview = !restaurant && !office;
   el('restaurant').hidden = !restaurant;
-  el('controle').hidden = !control;
-  el('office-view').hidden = overview || restaurant || control;
+  el('controle').hidden = !overview;
+  el('office-view').hidden = !office;
   const active = overview ? '#gebouw' : location.hash;
   for (const link of document.querySelectorAll('a[href="#gebouw"],a[href="#restaurant"],a[href="#kantoor"],a[href="#controle"],a[href="#overzicht"],a[href="#register"]')) {
     if (link.hash === active) link.setAttribute('aria-current','location');
