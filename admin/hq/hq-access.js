@@ -64,13 +64,13 @@ async function checkAccess() {
 
 // Laat de admin weten welke HQ-pagina open is (zodat het menu meebeweegt).
 function tellParent() {
-  if (window.parent !== window) window.parent.postMessage({ lumaHq: location.hash || '#gebouw' }, location.origin);
+  if (window.parent !== window) window.parent.postMessage({ lumaHq: location.hash || '#controle' }, location.origin);
 }
 window.addEventListener('hashchange', tellParent);
 
 checkAccess().then(ok => {
   if (!ok) return;
   tellParent();
-  return Promise.all([import('./app.js'), import('./restaurant.js')]);
+  return Promise.all([import('./app.js'), import('./restaurant.js'), import('./dashboard.js')]);
 }).catch(() => showAccessError(503));
 client?.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') showAccessError(401); });

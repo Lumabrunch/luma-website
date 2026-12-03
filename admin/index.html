@@ -133,9 +133,6 @@
       <button data-tab="personal">Equipo</button>
     </details>
     <details data-grupo="LUMA HQ"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>LUMA HQ</summary>
-      <button data-tab="edificio">Edificio</button>
-      <button data-tab="restaurante">Restaurante</button>
-      <button data-tab="oficina">Oficina IA</button>
       <button data-tab="control">Centro de control</button>
     </details>
     <details data-grupo="Ajustes"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</summary>
@@ -297,7 +294,7 @@
     if (hq) {
       var fr = $('hq-frame');
       if (!fr.getAttribute('src')) fr.setAttribute('src', 'hq/' + hq);
-      else if (fr.contentWindow && fr.contentWindow.location.hash !== hq) fr.contentWindow.location.hash = hq;
+      else if (fr.contentWindow) fr.contentWindow.location.hash = hq;
       return;
     }
     if (t === 'hoy') loadHoy();
@@ -308,11 +305,10 @@
     if (window.LumaCaja && window.LumaCaja[t]) window.LumaCaja[t]();
   }
   // LUMA HQ (virtueel kantoor) draait in een frame op hetzelfde domein: zelfde login.
-  var HQ = { edificio: '#gebouw', restaurante: '#restaurant', oficina: '#kantoor', control: '#controle' };
+  var HQ = { control: '#controle' };
   window.addEventListener('message', function (ev) {
     if (ev.origin !== location.origin || !ev.data || !ev.data.lumaHq) return;
-    var t = Object.keys(HQ).filter(function (k) { return HQ[k] === ev.data.lumaHq; })[0];
-    if (!t) return;
+    var t = 'control'; // restaurant en kantoor horen bij Centro de control
     Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
     try { localStorage.setItem('luma-admin-tab', t); } catch (e) {}
     if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
@@ -320,6 +316,7 @@
   function primeraTab() {
     var t = (location.hash || '').slice(1);
     if (!t) { try { t = localStorage.getItem('luma-admin-tab') || ''; } catch (e) {} }
+    if (t === 'edificio' || t === 'restaurante' || t === 'oficina') t = 'control';
     return document.querySelector('nav [data-tab="' + t + '"]') ? t : 'informes';
   }
   function fail(e) { alert(e && e.message ? e.message : String(e)); }

@@ -118,3 +118,17 @@ body.in-admin main{max-width:none;padding:4px 2px 32px}
 body.in-admin h1{font-size:30px;margin:0 0 12px}
 #hq-access-message{margin:24px;font-weight:700;color:#8A3B1E}
 body.in-admin .metric strong{font-family:Fredoka,Figtree,sans-serif;font-weight:600}
+
+/* Controlecentrum (dashboard) */
+body.in-admin .masthead p{margin:2px 0 0}
+#controle .section-title{font-size:1.2rem;margin:22px 0 10px}
+#controle .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.metric small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+.metric.warn strong{color:#815437}.metric.bad strong{color:#a94329}
+.aandacht{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.aandacht li{border:1px solid var(--line);border-left:4px solid #c9a46a;border-radius:10px;padding:9px 12px;background:#fffdf8}
+.aandacht li.bad{border-left-color:#a94329}.aandacht li.ok{border-left-color:#5d8a4e;background:#f6faf2}
+#controle #gebouw{margin:0}
+.room-links{display:flex;gap:8px 22px;flex-wrap:wrap;margin:8px 0 18px}
+.room-links a{font-weight:600;color:#394a32}
+a.terug{display:inline-block;margin:0 0 8px;color:#815437;font-weight:600;text-decoration:none}

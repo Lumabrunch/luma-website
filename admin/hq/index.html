@@ -17,21 +17,8 @@
 <body class="in-admin">
   <p id="hq-access-message" role="status" hidden></p>
   <main>
-    <section id="gebouw" aria-labelledby="building-title" hidden>
-      <h1 id="building-title">Restaurant &amp; AI Office</h1>
-      <div class="building-tools" role="group" aria-label="Inzoomen op een ruimte">
-        <button type="button" data-focus="overview" aria-pressed="true">Beide ruimtes</button>
-        <button type="button" data-focus="restaurant" aria-pressed="false">Restaurant</button>
-        <button type="button" data-focus="office" aria-pressed="false">AI Office</button>
-        <a id="open-focused-room" hidden></a>
-      </div>
-      <div class="scene">
-        <canvas id="building-canvas" width="1200" height="570" tabindex="0" aria-label="3D-overzicht. Sleep of gebruik de pijltjestoetsen om te draaien. Klik op een ruimte om in te zoomen."></canvas>
-        <div id="building-pins" aria-hidden="true"></div>
-      </div>
-      <p id="building-status" class="view-description" role="status"></p>
-    </section>
     <section id="restaurant" aria-labelledby="restaurant-title">
+      <a class="terug" href="#controle">← Controlecentrum</a>
       <h1 id="restaurant-title">Restaurant</h1>
       <div class="restaurant-modes" role="group" aria-label="Restaurantweergave">
         <button type="button" id="restaurant-preview" aria-pressed="true" aria-controls="restaurant-model">Plattegrond bekijken</button>
@@ -94,6 +81,7 @@
       </div>
     </section>
     <div id="office-view" hidden>
+    <a class="terug" href="#controle">← Controlecentrum</a>
     <header class="masthead">
       <h1>AI Office</h1>
       <div class="connection"><span id="connection" role="status">n8n laden…</span><button id="refresh" type="button">Vernieuwen</button><small id="sync"></small></div>
@@ -123,14 +111,33 @@
       </div>
     </section>
     </div>
-    <section id="controle" aria-labelledby="activity-title" hidden>
+    <section id="controle" aria-labelledby="activity-title">
       <header class="masthead">
-        <h1 id="activity-title">Control Center</h1>
+        <div><h1 id="activity-title">Controlecentrum</h1><p id="dash-datum" class="view-description"></p></div>
         <div class="connection"><span id="control-source" role="status">n8n laden…</span><button id="control-refresh" type="button">Vernieuwen</button></div>
       </header>
+      <h2 class="section-title">Vandaag in de zaak</h2>
+      <div id="dash-vandaag" class="metrics" aria-live="polite"></div>
+      <h2 class="section-title">Automatisering (n8n)</h2>
       <div id="incident-counts" class="metrics" aria-label="Uitvoeringsstatus in overzicht"></div>
-      <h2 class="section-title">Actieve workflows waarvan de laatste uitvoering mislukte</h2>
+      <h2 class="section-title">Vraagt aandacht</h2>
+      <ul id="dash-aandacht" class="aandacht"></ul>
       <div id="incident-list" class="incident-list"></div>
+      <section id="gebouw" aria-labelledby="building-title">
+        <h2 id="building-title" class="section-title">Restaurant &amp; kantoor</h2>
+        <div class="building-tools" role="group" aria-label="Inzoomen op een ruimte">
+          <button type="button" data-focus="overview" aria-pressed="true">Beide ruimtes</button>
+          <button type="button" data-focus="restaurant" aria-pressed="false">Restaurant</button>
+          <button type="button" data-focus="office" aria-pressed="false">AI Office</button>
+          <a id="open-focused-room" hidden></a>
+        </div>
+        <div class="scene">
+          <canvas id="building-canvas" width="1200" height="570" tabindex="0" aria-label="3D-overzicht. Sleep of gebruik de pijltjestoetsen om te draaien. Klik op een ruimte om in te zoomen."></canvas>
+          <div id="building-pins" aria-hidden="true"></div>
+        </div>
+        <p id="building-status" class="view-description" role="status"></p>
+      </section>
+      <p class="room-links"><a href="#restaurant">Restaurant bekijken of plattegrond bewerken →</a> <a href="#kantoor">Naar het AI Office en de taken per agent →</a></p>
       <article id="run-detail" class="panel" aria-live="polite" tabindex="-1">
         <h2>Uitvoeringsdetails</h2><p>Kies een fout of uitvoering om de details te bekijken.</p>
       </article>
