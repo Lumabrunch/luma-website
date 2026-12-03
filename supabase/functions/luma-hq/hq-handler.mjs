@@ -2,7 +2,7 @@ import { httpsBase } from './n8n-reader.mjs';
 
 export function createHqHandler({ origin,supabaseUrl,publishableKey,readDashboard,layout,fetcher=fetch }) {
   const base = httpsBase(supabaseUrl);
-  const adminOrigin = new URL(httpsBase(origin)).origin;
+  const allowed = new Set(String(origin).split(',').map(o => new URL(httpsBase(o.trim())).origin));
   if (!/^sb_publishable_[\w-]+$/.test(publishableKey || '')) {
     throw new Error('Een Supabase publishable key is vereist.');
   }
@@ -10,8 +10,8 @@ export function createHqHandler({ origin,supabaseUrl,publishableKey,readDashboar
     const headers = new Headers({'Cache-Control':'private, no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'});
     const suppliedOrigin = request.headers.get('Origin');
     const send = (status,body) => Response.json(body,{status,headers});
-    if (suppliedOrigin && suppliedOrigin!==adminOrigin) return send(403,{error:'origin-not-allowed'});
-    if (suppliedOrigin===adminOrigin) headers.set('Access-Control-Allow-Origin',adminOrigin);
+    if (suppliedOrigin && !allowed.has(suppliedOrigin)) return send(403,{error:'origin-not-allowed'});
+    if (suppliedOrigin) headers.set('Access-Control-Allow-Origin',suppliedOrigin);
     if (request.method==='OPTIONS') {
       headers.set('Access-Control-Allow-Methods','GET, OPTIONS');
       headers.set('Access-Control-Allow-Headers','authorization, apikey');
