@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>LUMA HQ · Luma Brunch</title>
+  <meta name="hq-supabase-url" content="https://gkrdhidgaimvnjbrkpqh.supabase.co">
+  <meta name="hq-supabase-key" content="sb_publishable_pi4sOvXDpl67TLaq5E_BWQ_-N1vnGEa">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module" src="./hq-access.js"></script>
+</head>
+<body class="in-admin">
+  <p id="hq-access-message" role="status" hidden></p>
+  <main>
+    <section id="gebouw" aria-labelledby="building-title" hidden>
+      <h1 id="building-title">Restaurant &amp; AI Office</h1>
+      <div class="building-tools" role="group" aria-label="Inzoomen op een ruimte">
+        <button type="button" data-focus="overview" aria-pressed="true">Beide ruimtes</button>
+        <button type="button" data-focus="restaurant" aria-pressed="false">Restaurant</button>
+        <button type="button" data-focus="office" aria-pressed="false">AI Office</button>
+        <a id="open-focused-room" hidden></a>
+      </div>
+      <div class="scene">
+        <canvas id="building-canvas" width="1200" height="570" tabindex="0" aria-label="3D-overzicht. Sleep of gebruik de pijltjestoetsen om te draaien. Klik op een ruimte om in te zoomen."></canvas>
+        <div id="building-pins" aria-hidden="true"></div>
+      </div>
+      <p id="building-status" class="view-description" role="status"></p>
+    </section>
+    <section id="restaurant" aria-labelledby="restaurant-title">
+      <h1 id="restaurant-title">Restaurant</h1>
+      <div class="restaurant-modes" role="group" aria-label="Restaurantweergave">
+        <button type="button" id="restaurant-preview" aria-pressed="true" aria-controls="restaurant-model">Plattegrond bekijken</button>
+        <button type="button" id="restaurant-edit" aria-pressed="false" aria-controls="restaurant-editor">Schets bewerken</button>
+      </div>
+      <div id="restaurant-model">
+        <div class="restaurant-camera" role="group" aria-label="Kijkhoek restaurant">
+          <button type="button" id="restaurant-turn-left" aria-label="Restaurant linksom draaien">↶ Linksom</button>
+          <button type="button" id="restaurant-turn-right" aria-label="Restaurant rechtsom draaien">↷ Rechtsom</button>
+          <button type="button" id="restaurant-reset-view">Beginstand</button>
+          <button type="button" id="restaurant-tilt-up" aria-label="Kijk hoger" hidden>↑</button>
+          <button type="button" id="restaurant-tilt-down" aria-label="Kijk lager" hidden>↓</button>
+          <button type="button" id="restaurant-zoom-in" aria-label="Inzoomen" hidden>+</button>
+          <button type="button" id="restaurant-zoom-out" aria-label="Uitzoomen" hidden>−</button>
+          <span id="restaurant-angle" role="status">0°</span>
+        </div>
+        <div class="scene">
+          <canvas id="restaurant-3d-canvas" width="1000" height="570" tabindex="0" aria-label="3D-restaurant. Sleep om te draaien en kantelen, of gebruik de pijltjestoetsen." hidden></canvas>
+          <canvas id="restaurant-model-canvas" width="1000" height="570" aria-hidden="true"></canvas>
+          <div id="restaurant-points" class="workstations" aria-label="Ruimtes"></div>
+        </div>
+        <p id="restaurant-meta" class="view-description"></p>
+        <p class="view-description">Gastbezetting · nog geen live bron gekoppeld</p>
+        <article class="panel" id="restaurant-detail" aria-live="polite">
+          <h2>Ruimte bekijken</h2><p>Kies een ruimte op de plattegrond.</p>
+        </article>
+      </div>
+      <div id="restaurant-editor" hidden>
+      <p class="view-description">Teken hoe je restaurant is ingedeeld. Plaats de kantoordeur waar je het AI Office wilt laten aansluiten.</p>
+      <div class="drawing-tools" role="group" aria-label="Tekengereedschap">
+        <button type="button" data-tool="select" aria-pressed="false">Selecteren</button>
+        <button type="button" data-tool="wall" aria-pressed="true">Muur</button>
+        <button type="button" data-tool="door" aria-pressed="false">Deur</button>
+        <button type="button" data-tool="table" aria-pressed="false">Tafel</button>
+        <button type="button" data-tool="bar" aria-pressed="false">Bar</button>
+        <button type="button" data-tool="kitchen" aria-pressed="false">Keuken</button>
+        <button type="button" data-tool="terrace" aria-pressed="false">Terras</button>
+        <button type="button" data-tool="office" aria-pressed="false">Kantoordeur</button>
+        <button type="button" data-tool="text" aria-pressed="false">Tekst</button>
+      </div>
+      <div class="drawing-actions">
+        <label id="drawing-label-wrap" hidden>Naam <input id="drawing-label" type="text" maxlength="32" placeholder="Bijv. Tafel 1"></label>
+        <span id="drawing-tip">Sleep van beginpunt naar eindpunt om een muur te tekenen.</span>
+        <button type="button" id="drawing-left" disabled>↶ Linksom</button>
+        <button type="button" id="drawing-right" disabled>↷ Rechtsom</button>
+        <button type="button" id="drawing-undo" disabled>Ongedaan maken</button>
+      </div>
+      <canvas id="restaurant-canvas" width="1000" height="620" aria-label="Schets van het restaurant" aria-describedby="drawing-tip" tabindex="0"></canvas>
+      <div class="drawing-footer">
+        <form id="drawing-rename" hidden>
+          <label>Ruimtenaam <input id="drawing-room-name" type="text" maxlength="32" required></label>
+          <button type="submit">Naam opslaan</button>
+        </form>
+        <a id="office-door-link" href="#kantoor" hidden>Naar AI Office via de kantoordeur →</a>
+        <span id="drawing-status" role="status">Lege schets</span>
+        <button type="button" id="drawing-export" disabled>Download mijn schets</button>
+        <button type="button" id="drawing-import">Schets openen</button>
+        <input id="drawing-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      </div>
+    </section>
+    <div id="office-view" hidden>
+    <header class="masthead">
+      <h1>AI Office</h1>
+      <div class="connection"><span id="connection" role="status">n8n laden…</span><button id="refresh" type="button">Vernieuwen</button><small id="sync"></small></div>
+    </header>
+    <section id="kantoor" aria-label="Isometrisch AI Office">
+      <div class="scene">
+        <canvas id="office-3d-canvas" width="1000" height="570" tabindex="0" aria-label="3D AI Office. Sleep of gebruik de pijltjestoetsen om rond te kijken." hidden></canvas>
+        <canvas id="office-canvas" width="1000" height="570" aria-hidden="true"></canvas>
+        <div id="workstations" class="workstations" aria-label="Werkplekken"></div>
+      </div>
+      <div class="office-bottom">
+        <ul class="office-legend"><li>● Agent</li><li>■ Automatisering</li><li>◆ Geplande controle</li></ul>
+        <p>Werkplekken tonen de laatst bekende n8n-uitvoering.</p>
+      </div>
+      <article id="station-detail" class="panel" aria-live="polite">
+        <h2>Werkplek bekijken</h2><p>Kies een agent of werkplek om taken en recente uitvoeringen te bekijken.</p>
+      </article>
+    </section>
+    <section id="overzicht" aria-labelledby="overview-title">
+      <h2 id="overview-title">Managementoverzicht</h2>
+      <div id="metrics" class="metrics"></div>
+    </section>
+    <section id="register" aria-labelledby="registry-title">
+      <div class="section-head"><h2 id="registry-title">Agent- en workflowregister</h2><label>Zoeken <input id="query" type="search" placeholder="Naam zoeken"></label></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Workflow</th><th>Publicatie</th><th>Laatste uitvoering in overzicht</th><th>Gestart</th></tr></thead><tbody id="registry"></tbody></table>
+      </div>
+    </section>
+    </div>
+    <section id="controle" aria-labelledby="activity-title" hidden>
+      <header class="masthead">
+        <h1 id="activity-title">Control Center</h1>
+        <div class="connection"><span id="control-source" role="status">n8n laden…</span><button id="control-refresh" type="button">Vernieuwen</button></div>
+      </header>
+      <div id="incident-counts" class="metrics" aria-label="Uitvoeringsstatus in overzicht"></div>
+      <h2 class="section-title">Actieve workflows waarvan de laatste uitvoering mislukte</h2>
+      <div id="incident-list" class="incident-list"></div>
+      <article id="run-detail" class="panel" aria-live="polite" tabindex="-1">
+        <h2>Uitvoeringsdetails</h2><p>Kies een fout of uitvoering om de details te bekijken.</p>
+      </article>
+      <div class="section-head activity-heading"><h2>Recente uitvoeringen</h2><label>Status <select id="run-filter"><option value="">Alle statussen</option><option value="errors">Fouten</option><option value="open">Bezig of wachtend</option></select></label></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Workflow</th><th>Uitvoering</th><th>Status</th><th>Gestart</th></tr></thead><tbody id="activity"></tbody></table>
+      </div>
+      <article class="panel"><h3>Goedkeuringen</h3><p>Maandafsluiting verloopt via Telegram. De gedeelde goedkeuringsstatus is nog niet aangesloten.</p></article>
+    </section>
+  </main>
+</body>
+</html>

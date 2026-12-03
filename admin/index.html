@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  :root{--verde:#394A32;--crema:#F7F3E8;--suave:#E7E9DA;--terracota:#815437;--texto:#565B4C;--ok:#3F6B34;--linea:#E2E0D5}
+  :root{--verde:#394A32;--crema:#F7F3E8;--suave:#E7E9DA;--terracota:#815437;--texto:#565B4C;--ok:#3F6B34;--linea:#E2E0D5;--beige:#E4D3B9;--lineab:#D4C2A6}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--crema);color:var(--verde);font-family:Figtree,system-ui,sans-serif;font-size:16px}
   .f{font-family:Fredoka,system-ui,sans-serif;font-weight:600}
@@ -19,19 +19,35 @@
   button{cursor:pointer}
   a{color:var(--verde)}
   .hidden{display:none !important}
-  .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
-  nav{flex:1 1 200px;max-width:240px;background:var(--verde);color:var(--crema);padding:22px 14px;display:flex;flex-direction:column;gap:4px}
-  nav img{height:64px;width:auto;align-self:flex-start;margin:0 0 18px 8px;background:var(--crema);border-radius:12px;padding:6px}
-  nav button{all:unset;cursor:pointer;color:var(--crema);font-weight:700;padding:11px 14px;border-radius:12px}
-  nav button.on,nav button:hover{background:rgba(247,243,232,.16)}
-  nav .bottom{margin-top:auto;font-size:14px;opacity:.85;padding:0 14px;display:flex;flex-direction:column;gap:6px}
-  nav .bottom button{padding:6px 0;font-weight:600}
-  main{flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);display:flex;flex-direction:column;gap:20px}
-  @media (max-width:760px){nav{max-width:none;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}nav img{height:44px;margin:0 8px 0 0}nav .bottom{margin:0 0 0 auto;flex-direction:row}}
+  .wrap{display:flex;flex-wrap:wrap;min-height:100vh;background:#fff}
+  nav{flex:1 1 210px;max-width:250px;background:var(--beige);color:var(--verde);padding:16px 12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--lineab);position:sticky;top:0;height:100vh;overflow-y:auto}
+  nav .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px;border-bottom:1px solid var(--lineab);margin-bottom:6px}
+  nav .brand img{height:54px;width:auto}
+  nav details{border-top:1px solid var(--lineab);padding:4px 0}
+  nav details:first-of-type{border-top:0}
+  nav summary{list-style:none;cursor:pointer;font-weight:700;padding:10px 8px;border-radius:10px;display:flex;align-items:center;gap:8px;min-height:44px}
+  nav summary::-webkit-details-marker{display:none}
+  nav summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.6;transition:transform .15s}
+  nav details[open] summary::after{transform:rotate(-135deg)}
+  nav summary:hover{background:rgba(255,255,255,.35)}
+  nav summary svg{width:18px;height:18px;flex:none}
+  nav button[data-tab]{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;color:var(--verde);font-weight:600;padding:10px 12px 10px 34px;border-radius:10px;min-height:42px}
+  nav button[data-tab]:hover{background:rgba(255,255,255,.35)}
+  nav button[data-tab].on{background:var(--suave);font-weight:700;box-shadow:inset 3px 0 0 var(--terracota)}
+  nav .bottom{margin-top:auto;font-size:14px;padding:14px 8px 0;border-top:1px solid var(--lineab);display:flex;flex-direction:column;gap:4px}
+  nav .bottom #who{opacity:.8;overflow-wrap:anywhere}
+  nav .bottom button{all:unset;cursor:pointer;padding:6px 0;font-weight:600}
+  nav .bottom button:hover{text-decoration:underline}
+  main{flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);display:flex;flex-direction:column;gap:20px;background:#fff}
+  #t-hq{flex:1;display:flex;min-height:0}#t-hq.hidden{display:none}
+  #hq-frame{flex:1;width:100%;min-height:calc(100vh - 60px);border:0;background:#fff}
+  .ruta{color:var(--terracota);font-size:14px;font-weight:600;margin:0 0 -12px}
+  @media (max-width:760px){nav{max-width:none;flex-basis:100%;height:auto;position:static;border-right:0;border-bottom:1px solid var(--lineab)}nav .brand img{height:40px}nav .bottom{flex-direction:row;flex-wrap:wrap;gap:14px}}
   h1{margin:0;font-size:30px}
   h2{margin:0 0 10px;font-size:20px}
   .muted{color:var(--texto);font-size:14px}
-  .card{background:#fff;border-radius:16px;padding:18px 20px}
+  .card{background:#fff;border:1px solid var(--linea);border-radius:16px;padding:18px 20px}
+  main .card{box-shadow:0 1px 2px rgba(57,74,50,.04)}
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
   .kpi .n{font-family:Fredoka,sans-serif;font-weight:600;font-size:34px}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -71,8 +87,6 @@
   .dlg .card{width:min(460px,100%);display:flex;flex-direction:column;gap:12px}
   ul.lst{list-style:none;margin:0;padding:0}
   ul.lst li{padding:9px 0;border-top:1px solid var(--linea)}
-  .navsep{font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.7;padding:16px 14px 4px}
-  @media (max-width:760px){.navsep{padding:0 4px 0 10px}}
 </style>
 </head>
 <body>
@@ -105,16 +119,27 @@
 <!-- App -->
 <div class="wrap hidden" id="v-app">
   <nav aria-label="Menú">
-    <img src="../home-assets/luma-badge.webp" alt="Luma Brunch">
-    <button data-tab="hoy" class="on">Hoy</button>
-    <button data-tab="horario">Horario</button>
-    <button data-tab="semana">Horas</button>
-    <button data-tab="vacaciones">Vacaciones</button>
-    <button data-tab="personal">Personal</button>
-    <button data-tab="tabletas">Tableta</button>
-    <span class="navsep">Caja</span>
-    <button data-tab="carta">Carta</button>
-    <button data-tab="informes">Informes</button>
+    <div class="brand"><img src="../home-assets/luma-badge.webp" alt="Luma Brunch"></div>
+    <details open data-grupo="Caja"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Caja</summary>
+      <button data-tab="informes" class="on">Informes de caja</button>
+      <button data-tab="carta">Carta</button>
+    </details>
+    <details open data-grupo="Personal"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Personal</summary>
+      <button data-tab="hoy">Asistencia de hoy</button>
+      <button data-tab="horario">Horario</button>
+      <button data-tab="semana">Horas trabajadas</button>
+      <button data-tab="vacaciones">Vacaciones</button>
+      <button data-tab="personal">Equipo</button>
+    </details>
+    <details data-grupo="LUMA HQ"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>LUMA HQ</summary>
+      <button data-tab="edificio">Edificio</button>
+      <button data-tab="restaurante">Restaurante</button>
+      <button data-tab="oficina">Oficina IA</button>
+      <button data-tab="control">Centro de control</button>
+    </details>
+    <details data-grupo="Ajustes"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</summary>
+      <button data-tab="tabletas">Tableta de fichar</button>
+    </details>
     <div class="bottom">
       <span id="who"></span>
       <button id="b-pass" type="button">Cambiar contraseña</button>
@@ -123,8 +148,8 @@
   </nav>
   <main>
     <!-- HOY -->
-    <section id="t-hoy">
-      <div class="row between"><div><h1 class="f" id="hoy-t">Hoy</h1><div class="muted" id="hoy-upd"></div></div>
+    <section id="t-hoy" class="hidden">
+      <div class="row between"><div><h1 class="f" id="hoy-t">Asistencia de hoy</h1><div class="muted" id="hoy-upd"></div></div>
         <button class="btn o" id="hoy-ref" type="button">Actualizar</button></div>
       <div class="cards" style="margin-top:16px">
         <div class="card kpi"><div class="muted">Dentro ahora</div><div class="n" id="k-in">–</div></div>
@@ -177,7 +202,7 @@
 
     <!-- PERSONAL / DOSSIER -->
     <section id="t-personal" class="hidden">
-      <h1 class="f">Personal</h1>
+      <h1 class="f">Equipo</h1>
       <div class="pills" id="per-list" style="margin-top:12px"></div>
       <div id="per-det" class="hidden" style="display:flex;flex-direction:column;gap:16px;margin-top:16px">
         <div class="card">
@@ -231,6 +256,7 @@
     <!-- CARTA (caja) -->
     <section id="t-carta" class="hidden"></section>
     <section id="t-informes" class="hidden"></section>
+    <section id="t-hq" class="hidden"><iframe id="hq-frame" title="LUMA HQ" loading="lazy"></iframe></section>
   </main>
 </div>
 
@@ -259,14 +285,41 @@
   // ---------- vistas ----------
   function view(id) { ['v-login', 'v-pass', 'v-app'].forEach(function (v) { $(v).classList.toggle('hidden', v !== id); }); }
   function tab(t) {
-    Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
-    Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (sec) { sec.classList.toggle('hidden', sec.id !== 't-' + t); });
+    Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'), function (b) {
+      var on = b.dataset.tab === t; b.classList.toggle('on', on);
+      if (on) { var d = b.closest('details'); if (d) d.open = true; }
+    });
+    try { localStorage.setItem('luma-admin-tab', t); } catch (e) {}
+    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+    var hq = HQ[t];
+    Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (sec) { sec.classList.toggle('hidden', sec.id !== (hq ? 't-hq' : 't-' + t)); });
+    if (hq) {
+      var fr = $('hq-frame');
+      if (!fr.getAttribute('src')) fr.setAttribute('src', 'hq/' + hq);
+      else if (fr.contentWindow && fr.contentWindow.location.hash !== hq) fr.contentWindow.location.hash = hq;
+      return;
+    }
     if (t === 'hoy') loadHoy();
     if (t === 'semana') loadSemana();
     if (t === 'vacaciones') loadVacaciones();
     if (t === 'personal') renderPersonal();
     if (t === 'tabletas') loadTabletas();
     if (window.LumaCaja && window.LumaCaja[t]) window.LumaCaja[t]();
+  }
+  // LUMA HQ (virtueel kantoor) draait in een frame op hetzelfde domein: zelfde login.
+  var HQ = { edificio: '#gebouw', restaurante: '#restaurant', oficina: '#kantoor', control: '#controle' };
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin || !ev.data || !ev.data.lumaHq) return;
+    var t = Object.keys(HQ).filter(function (k) { return HQ[k] === ev.data.lumaHq; })[0];
+    if (!t) return;
+    Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'), function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    try { localStorage.setItem('luma-admin-tab', t); } catch (e) {}
+    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  });
+  function primeraTab() {
+    var t = (location.hash || '').slice(1);
+    if (!t) { try { t = localStorage.getItem('luma-admin-tab') || ''; } catch (e) {} }
+    return document.querySelector('nav [data-tab="' + t + '"]') ? t : 'informes';
   }
   function fail(e) { alert(e && e.message ? e.message : String(e)); }
   function q(p) { return p.then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -282,7 +335,7 @@
     $('who').textContent = u.email;
     view('v-app');
     await loadBase();
-    tab('hoy');
+    tab(primeraTab());
   }
   $('f-login').addEventListener('submit', async function (e) {
     e.preventDefault(); $('l-msg').textContent = '';
@@ -352,7 +405,7 @@
   async function loadHoy() {
     try {
       var hoy = hoyISO();
-      $('hoy-t').textContent = 'Hoy · ' + fmtD(hoy);
+      $('hoy-t').textContent = 'Asistencia de hoy · ' + fmtD(hoy);
       var res = await Promise.all([
         q(sb.from('jornadas').select('*').eq('fecha', hoy)),
         turnosEntre(hoy, hoy),
@@ -707,7 +760,12 @@
   window.LumaAdmin = { sb: sb, q: q, esc: esc, dlg: dlg, closeDlg: closeDlg, fail: fail, $: $ };
 
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') view('v-login'); });
-  start();
+  window.addEventListener('hashchange', function () {
+    var t = location.hash.slice(1);
+    if (!$('v-app').classList.contains('hidden') && document.querySelector('nav [data-tab="' + t + '"]')) tab(t);
+  });
+  // Start pas als alle scripts (Caja, Informes, Horario …) geladen zijn.
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
 })();
 </script>
 <script src="caja.js"></script>
