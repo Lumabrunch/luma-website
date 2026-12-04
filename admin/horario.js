@@ -209,11 +209,12 @@
         var gap = diff(a.fecha, b.fecha) * 1440 + toMin(b.hora_inicio) - finMin(a);
         if (gap < S.descanso * 60) out.push({ e: id, f: b.fecha, f0: a.fecha, txt: n + ': solo ' + hTxt(gap) + ' h de descanso entre el ' + fD(a.fecha) + ' y el ' + fD(b.fecha) + ' (mínimo ' + S.descanso + ' h).' });
       }
-      if (e && e.horas_semana != null) {
+      if (e) {
         var sem = {};
         ts.forEach(function (t) { var l = lunes(t.fecha); sem[l] = (sem[l] || 0) + dur(t); });
         Object.keys(sem).forEach(function (l) {
-          if (sem[l] > e.horas_semana * 60) out.push({ e: id, sem: l, txt: n + ': ' + hTxt(sem[l]) + ' h planificadas la semana del ' + fC(l) + ' – contrato ' + hTxt(e.horas_semana * 60) + ' h.' });
+          var c = contratoSem(e, l);
+          if (c != null && sem[l] > c * 60) out.push({ e: id, sem: l, txt: n + ': ' + hTxt(sem[l]) + ' h planificadas la semana del ' + fC(l) + ' – contrato ' + hTxt(c * 60) + ' h.' });
         });
       }
     });
@@ -275,6 +276,12 @@
     return '<div class="' + cls + '">' + ps.map(function (p) { return '<span><span class="sw-p" style="background:' + esc(p.color) + '"></span>' + esc(p.nombre) + '</span>'; }).join('') +
       '<span><b>fin</b> = hasta el cierre</span><span>LIBRE = día libre</span></div>';
   }
+  // contrato vigente esa semana (contratos_horas, vía el admin); si no, el de la ficha
+  function contratoSem(e, l) {
+    var A = window.LumaAdmin;
+    if (A && A.horasEn) return A.horasEn(e.id, l);
+    return e.horas_semana != null ? Number(e.horas_semana) : null;
+  }
   function resumen(p, emps, cel) {
     var dias = diasPeriodo(p), wk = semanas(p);
     var h = '', pp = '<div class="card tbl"><h2 class="f">Personas por puesto y día</h2><table><thead><tr><th>Puesto</th>' +
@@ -290,13 +297,14 @@
       var s = {}; S.turnos.forEach(function (t) { if (t.fecha === f) s[t.empleado_id] = 1; });
       return '<td class="n"><b>' + Object.keys(s).length + '</b></td>';
     }).join('') + '</tr></tbody></table></div>';
-    h += '<div class="card tbl"><h2 class="f">Horas planificadas por semana</h2><table><thead><tr><th>Nombre</th><th class="num">Contrato</th>' +
-      wk.map(function (l) { return '<th class="num">Sem. ' + fC(l) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<div class="card tbl"><h2 class="f">Horas planificadas por semana</h2><table><thead><tr><th>Nombre</th>' +
+      wk.map(function (l) { return '<th class="num">Contrato<br>sem. ' + fC(l) + '</th><th class="num">Planificado<br>sem. ' + fC(l) + '</th>'; }).join('') + '</tr></thead><tbody>';
     emps.forEach(function (e) {
-      h += '<tr><td><b>' + esc(e.nombre_corto) + '</b></td><td class="num">' + (e.horas_semana != null ? hTxt(e.horas_semana * 60) + ' h' : '—') + '</td>' + wk.map(function (l) {
+      h += '<tr><td><b>' + esc(e.nombre_corto) + '</b></td>' + wk.map(function (l) {
+        var c = contratoSem(e, l);
         var m = 0; S.turnos.forEach(function (t) { if (t.empleado_id === e.id && lunes(t.fecha) === l) m += dur(t); });
-        var over = e.horas_semana != null && m > e.horas_semana * 60;
-        return '<td class="num' + (over ? ' over' : '') + '">' + (m ? hTxt(m) + ' h' : '—') + (over ? ' ⚠' : '') + '</td>';
+        var over = c != null && m > c * 60;
+        return '<td class="num muted">' + (c != null ? hTxt(c * 60) + ' h' : '—') + '</td><td class="num' + (over ? ' over' : '') + '">' + (m ? hTxt(m) + ' h' : '—') + (over ? ' ⚠' : '') + '</td>';
       }).join('') + '</tr>';
     });
     h += '</tbody></table><p class="muted" style="margin:8px 0 0">Sin hora de fin cuenta hasta las 16:00 (igual que en Horas).</p></div>';
