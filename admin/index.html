@@ -58,6 +58,11 @@
   #d-res table td,#d-res table th{padding:7px 10px}
   #d-res td.neg{color:var(--terracota);font-weight:700}
   #d-hist td.neg{color:var(--terracota);font-weight:700}
+  #per-det h2.pleg{cursor:pointer;user-select:none}
+  #per-det h2.pleg::after{content:'';display:inline-block;width:8px;height:8px;margin-left:10px;border-right:2.5px solid var(--terracota);border-bottom:2.5px solid var(--terracota);transform:translateY(-3px) rotate(45deg);transition:transform .15s}
+  #per-det .card.plegada h2.pleg::after{transform:translateY(1px) rotate(-45deg)}
+  #per-det .card.plegada > :not(:first-child){display:none}
+  #per-det .card.plegada .row > :not(h2){display:none}
   #d-of table{max-width:560px}#d-of td,#d-of th{padding:7px 10px}
   #d-of tr.libre td{color:#A5A897}
   #d-of tr.tot td{border-top:2px solid var(--suave);font-weight:800;border-bottom:0}
@@ -359,6 +364,24 @@
     for (var i = 0; i < l.length; i++) { if (l[i].desde <= fecha) h = l[i].horas_semana; else break; }
     return h == null ? null : Number(h);
   }
+  // ---------- dossier: tarjetas plegables (se recuerda por tarjeta) ----------
+  (function () {
+    var est = {}; try { est = JSON.parse(localStorage.getItem('luma-dossier-plegado') || '{}'); } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll('#per-det .card'), function (card, i) {
+      var h2 = card.querySelector('h2'); if (!h2) return;
+      var k = card.id || 'c' + i;
+      h2.classList.add('pleg'); h2.setAttribute('role', 'button'); h2.setAttribute('tabindex', '0'); h2.title = 'Plegar / desplegar';
+      if (est[k]) card.classList.add('plegada');
+      var t = function () {
+        card.classList.toggle('plegada'); est[k] = card.classList.contains('plegada');
+        h2.setAttribute('aria-expanded', String(!est[k]));
+        try { localStorage.setItem('luma-dossier-plegado', JSON.stringify(est)); } catch (e) {}
+      };
+      h2.setAttribute('aria-expanded', String(!est[k]));
+      h2.addEventListener('click', t);
+      h2.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); t(); } });
+    });
+  })();
   // ---------- horario oficial (de la nómina) ----------
   var DIAS_SEM = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   function toMinH(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
