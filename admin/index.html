@@ -51,6 +51,12 @@
   main .card{box-shadow:0 1px 2px rgba(57,74,50,.04)}
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
   .kpi .n{font-family:Fredoka,sans-serif;font-weight:600;font-size:34px}
+  .res-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+  .res-k>div{background:var(--crema);border-radius:12px;padding:10px 14px}
+  .res-k .n{font-family:Fredoka,sans-serif;font-weight:600;font-size:26px}
+  .res-k .n.mal{color:var(--terracota)}
+  #d-res table td,#d-res table th{padding:7px 10px}
+  #d-res td.neg{color:var(--terracota);font-weight:700}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   .between{justify-content:space-between}
   .tbl{overflow-x:auto}
@@ -232,10 +238,15 @@
       <h1 class="f">Equipo</h1>
       <div class="pills" id="per-list" style="margin-top:12px"></div>
       <div id="per-det" class="hidden" style="display:flex;flex-direction:column;gap:16px;margin-top:16px">
-        <div class="card">
-          <div class="row between"><h2 class="f" id="d-nombre" style="margin:0"></h2><button class="btn o s" id="d-pin" type="button">Nuevo PIN</button></div>
+        <div class="card" id="d-res">
+          <h2 class="f" id="d-nombre" style="margin:0"></h2>
           <div class="muted" id="d-info" style="margin:6px 0 14px"></div>
-          <div class="form">
+          <div id="d-res-b"><div class="muted">Cargando…</div></div>
+        </div>
+
+        <div class="card">
+          <div class="row between"><h2 class="f" style="margin:0">Datos y contrato</h2><button class="btn o s" id="d-pin" type="button">Nuevo PIN</button></div>
+          <div class="form" style="margin-top:14px">
             <label>Nombre en la tableta<input id="d-corto"></label>
             <label>Horas/semana (contrato)<input id="d-horas" type="number" step="0.5" min="0"></label>
             <label>E-mail (para avisos)<input id="d-email" type="email"></label>
@@ -715,9 +726,71 @@
     Array.prototype.forEach.call($('per-list').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { selEmp = b.dataset.id; renderPersonal(); loadDossier(); }); });
     if (!selEmp) $('per-det').classList.add('hidden');
   }
+  // ---------- resumen del dossier ----------
+  function resPeriodos() {
+    var hoy = hoyISO(), l = lunes(hoy), m = hoy.slice(0, 7);
+    return [
+      { t: 'Esta semana', d: l, h: isoAdd(l, 6) },
+      { t: 'Semana pasada', d: isoAdd(l, -7), h: isoAdd(l, -1) },
+      { t: 'Este mes', d: m + '-01', h: finMes(m) }
+    ];
+  }
+  function resDesde() { var p = resPeriodos(), d = isoAdd(hoyISO(), -30); p.forEach(function (x) { if (x.d < d) d = x.d; }); return d; }
+  function resHasta() { var p = resPeriodos(), h = hoyISO(); p.forEach(function (x) { if (x.h > h) h = x.h; }); return h; }
+  function pintarResumen(e, jor, aus, saldo) {
+    var hoy = hoyISO(), d30 = isoAdd(hoy, -30);
+    // mismas cuentas que en «Horas trabajadas»
+    var cols = resPeriodos().map(function (p) {
+      // periodo en curso: solo hasta hoy, y el contrato por días de apertura (lun–sáb) hasta hoy
+      var curso = p.h >= hoy, h = curso ? hoy : p.h;
+      var trab = 0, prev = 0, dias = 0;
+      jor.forEach(function (j) { if (j.fecha >= p.d && j.fecha <= h) { trab += j.minutos_trabajados || 0; prev += j.minutos_previstos || 0; if (j.entrada) dias++; } });
+      var contrato = null;
+      if (e.horas_semana != null) {
+        if (curso) { var ab = 0; for (var f = p.d; f <= h; f = isoAdd(f, 1)) if (new Date(f + 'T12:00:00Z').getUTCDay() !== 0) ab++; contrato = Math.round(e.horas_semana * 60 * ab / 6); }
+        else contrato = Math.round(e.horas_semana * 60 * (diasEntre(p.d, p.h) / 7));
+      }
+      return { p: p, curso: curso, trab: trab, prev: prev, dias: dias, contrato: contrato };
+    });
+    var fila = function (lbl, fn) { return '<tr><td>' + lbl + '</td>' + cols.map(fn).join('') + '</tr>'; };
+    var h = '<div class="tbl"><table><thead><tr><th></th>' + cols.map(function (c) {
+      return '<th class="num">' + c.p.t + '<div style="text-transform:none;letter-spacing:0;font-weight:500">' + c.p.d.slice(8) + '/' + c.p.d.slice(5, 7) + ' – ' + (c.curso ? 'hoy' : c.p.h.slice(8) + '/' + c.p.h.slice(5, 7)) + '</div></th>';
+    }).join('') + '</tr></thead><tbody>';
+    h += fila('Horas contrato', function (c) { return '<td class="num">' + h1(c.contrato) + '</td>'; });
+    h += fila('Según horario', function (c) { return '<td class="num">' + (c.prev ? h1(c.prev) : '—') + '</td>'; });
+    h += fila('<b>Trabajado</b>', function (c) { return '<td class="num"><b>' + h1(c.trab) + '</b></td>'; });
+    h += fila('Diferencia con contrato', function (c) { var d = c.contrato != null ? c.trab - c.contrato : null; return '<td class="num' + (d != null && d < 0 ? ' neg' : '') + '">' + hdif(d) + '</td>'; });
+    h += fila('Días fichados', function (c) { return '<td class="num">' + c.dias + '</td>'; });
+    h += '</tbody></table></div>';
+    var tarde = 0, just = 0, sinSal = 0, sinFich = 0;
+    jor.forEach(function (j) {
+      if (j.fecha < d30 || j.fecha > hoy) return;
+      if (j.entrada && j.minutos_tarde > tol) { if (j.retraso_justificado) just++; else tarde++; }
+      if (j.entrada && !j.salida && j.fecha < hoy) sinSal++;
+      if (j.turno_inicio && !j.entrada && j.fecha < hoy) sinFich++;
+    });
+    var anio = Number(hoy.slice(0, 4)), vacTxt = '—', vacSub = 'Falta el saldo (pestaña Vacaciones)';
+    if (saldo) {
+      var tom = Number(saldo.disfrutados_inicial) || 0, plan = 0;
+      aus.forEach(function (a) { if (a.tipo !== 'vacaciones') return; var n = diasVac(a, anio); if (a.desde <= hoy) tom += n; else plan += n; });
+      var rest = Number(saldo.derecho_dias) - tom - plan;
+      vacTxt = String(rest).replace('.', ','); vacSub = 'de ' + String(Number(saldo.derecho_dias)).replace('.', ',') + ' · ' + String(tom).replace('.', ',') + ' tomados' + (plan ? ' · ' + String(plan).replace('.', ',') + ' planificados' : '');
+    }
+    var actual = aus.filter(function (a) { return a.desde <= hoy && (!a.hasta || a.hasta >= hoy); });
+    h += '<div class="res-k">' +
+      '<div><div class="muted">Llegadas tarde · 30 días</div><div class="n' + (tarde ? ' mal' : '') + '">' + tarde + '</div><div class="muted">' + (just ? just + ' justificada' + (just > 1 ? 's' : '') : 'más de ' + tol + ' min, sin justificar') + '</div></div>' +
+      '<div><div class="muted">Sin salida · 30 días</div><div class="n' + (sinSal ? ' mal' : '') + '">' + sinSal + '</div><div class="muted">olvidó fichar la salida</div></div>' +
+      '<div><div class="muted">No fichó · 30 días</div><div class="n' + (sinFich ? ' mal' : '') + '">' + sinFich + '</div><div class="muted">tenía turno, sin entrada</div></div>' +
+      '<div><div class="muted">Vacaciones ' + anio + ' · quedan</div><div class="n">' + vacTxt + '</div><div class="muted">' + vacSub + '</div></div>' +
+      '</div>';
+    if (actual.length) h += '<div style="margin-top:12px">' + actual.map(function (a) { return '<span class="tag off">Ahora: ' + esc(TIPO_AUS[a.tipo] || a.tipo) + ' desde ' + a.desde.split('-').reverse().join('/') + '</span>'; }).join(' ') + '</div>';
+    h += '<p class="muted" style="margin:10px 0 0">Horas de contrato de la ficha. Semana pasada: igual que en «Horas trabajadas». Semana y mes en curso: hasta hoy (contrato repartido en 6 días, lun–sáb). Un día sin salida no cuenta como trabajado.</p>';
+    $('d-res-b').innerHTML = h;
+  }
   async function loadDossier() {
     var e = empById[selEmp]; if (!e) return;
     $('per-det').classList.remove('hidden'); $('d-msg').textContent = '';
+    $('d-res-b').innerHTML = '<div class="muted">Cargando…</div>';
     $('d-nombre').textContent = e.nombre + ' ' + (e.apellidos || '');
     $('d-info').textContent = (e.puesto_nomina || '') + (e.fecha_antiguedad ? ' · antigüedad ' + e.fecha_antiguedad.split('-').reverse().join('/') : '');
     $('d-corto').value = e.nombre_corto; $('d-horas').value = e.horas_semana == null ? '' : e.horas_semana;
@@ -728,9 +801,11 @@
         q(sb.from('fichajes_validos').select('id,tipo,ts,origen,motivo,fecha').eq('empleado_id', e.id).gte('fecha', desde).order('ts', { ascending: false })),
         q(sb.from('ausencias').select('*').eq('empleado_id', e.id).neq('estado', 'anulada').order('desde', { ascending: false })),
         q(sb.from('notas').select('*').eq('empleado_id', e.id).order('creado', { ascending: false })),
-        q(sb.from('jornadas').select('*').eq('empleado_id', e.id).gte('fecha', desde))
+        q(sb.from('jornadas').select('*').eq('empleado_id', e.id).gte('fecha', resDesde()).lte('fecha', resHasta())),
+        q(sb.from('saldos_vacaciones').select('*').eq('empleado_id', e.id).eq('anio', Number(hoyISO().slice(0, 4))))
       ]);
       if (selEmp !== e.id) return;
+      pintarResumen(e, res[3], res[1], res[4][0]);
       var jornadas = new Map(res[3].map(function (j) { return [j.fecha, j]; }));
       $('d-fich').innerHTML = res[0].map(function (f) {
         var j = jornadas.get(f.fecha);
