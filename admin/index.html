@@ -438,7 +438,7 @@
       var hoy = hoyISO();
       if (!diaSel) diaSel = hoy;
       var dia = diaSel, esHoy = dia === hoy, pasado = dia < hoy;
-      $('hoy-t').textContent = esHoy ? 'Asistencia de hoy' : 'Asistencia';
+      $('hoy-t').textContent = 'Asistencia';
       $('dia-lbl').textContent = (esHoy ? 'Hoy · ' : '') + fmtLargo(dia);
       $('dia-hoy').classList.toggle('hidden', esHoy);
       $('k-in-l').textContent = esHoy ? 'Dentro ahora' : 'Han fichado';
