@@ -88,6 +88,28 @@
   .dlg .card{width:min(460px,100%);display:flex;flex-direction:column;gap:12px}
   ul.lst{list-style:none;margin:0;padding:0}
   ul.lst li{padding:9px 0;border-top:1px solid var(--linea)}
+  /* Asistencia: dag kiezen */
+  .diasel{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .diasel .flecha{border:2px solid var(--verde);background:#fff;border-radius:12px;width:44px;height:44px;font-size:22px;font-weight:700;line-height:1;color:var(--verde)}
+  .diasel .fecha{border:2px solid var(--verde);background:var(--suave);border-radius:12px;min-height:44px;padding:8px 14px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .diasel .fecha svg{width:18px;height:18px}
+  .cal{position:absolute;top:52px;left:0;z-index:8;width:320px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--linea);border-radius:16px;box-shadow:0 10px 30px rgba(30,36,26,.18);padding:14px}
+  .cal .cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal .cab b{font-family:Fredoka,sans-serif;font-weight:600;font-size:18px;text-transform:capitalize}
+  .cal .cab button{border:0;background:var(--suave);border-radius:10px;width:38px;height:38px;font-size:20px;font-weight:700;color:var(--verde)}
+  .cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal .ds{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--texto);text-align:center;padding:4px 0}
+  .cal .d{position:relative;border:0;background:transparent;border-radius:10px;height:40px;font-weight:600;color:var(--verde);font-variant-numeric:tabular-nums}
+  .cal .d:hover{background:var(--suave)}
+  .cal .d.hoy{box-shadow:inset 0 0 0 2px var(--verde)}
+  .cal .d.sel{background:var(--verde);color:var(--crema)}
+  .cal .d.dom{color:#9A9C90}
+  .cal .d .pt{position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--ok)}
+  .cal .d .pt.tarde{background:var(--terracota)}
+  .cal .d.sel .pt{background:var(--crema)}
+  .cal .ley{display:flex;gap:14px;margin-top:10px;font-size:12px;color:var(--texto)}
+  .cal .ley i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--ok)}
+  .cal .ley i.tarde{background:var(--terracota)}
 </style>
 </head>
 <body>
@@ -126,7 +148,7 @@
       <button data-tab="carta">Carta</button>
     </details>
     <details open data-grupo="Personal"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Personal</summary>
-      <button data-tab="hoy">Asistencia de hoy</button>
+      <button data-tab="hoy">Asistencia</button>
       <button data-tab="horario">Horario</button>
       <button data-tab="semana">Horas trabajadas</button>
       <button data-tab="vacaciones">Vacaciones</button>
@@ -147,12 +169,19 @@
   <main>
     <!-- HOY -->
     <section id="t-hoy" class="hidden">
-      <div class="row between"><div><h1 class="f" id="hoy-t">Asistencia de hoy</h1><div class="muted" id="hoy-upd"></div></div>
+      <div class="row between"><div><h1 class="f" id="hoy-t">Asistencia</h1><div class="muted" id="hoy-upd"></div></div>
         <button class="btn o" id="hoy-ref" type="button">Actualizar</button></div>
+      <div class="diasel" style="margin-top:14px">
+        <button class="flecha" id="dia-prev" type="button" aria-label="Día anterior">‹</button>
+        <button class="fecha" id="dia-btn" type="button" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="dia-lbl">Hoy</span></button>
+        <button class="flecha" id="dia-next" type="button" aria-label="Día siguiente">›</button>
+        <button class="btn o" id="dia-hoy" type="button" style="min-height:44px">Hoy</button>
+        <div class="cal hidden" id="cal" role="dialog" aria-label="Elegir día"></div>
+      </div>
       <div class="cards" style="margin-top:16px">
-        <div class="card kpi"><div class="muted">Dentro ahora</div><div class="n" id="k-in">–</div></div>
-        <div class="card kpi"><div class="muted">Llegadas tarde hoy</div><div class="n" id="k-late" style="color:var(--terracota)">–</div></div>
-        <div class="card kpi"><div class="muted">Con turno hoy</div><div class="n" id="k-turno">–</div></div>
+        <div class="card kpi"><div class="muted" id="k-in-l">Dentro ahora</div><div class="n" id="k-in">–</div></div>
+        <div class="card kpi"><div class="muted" id="k-late-l">Llegadas tarde</div><div class="n" id="k-late" style="color:var(--terracota)">–</div></div>
+        <div class="card kpi"><div class="muted" id="k-turno-l">Con turno</div><div class="n" id="k-turno">–</div></div>
       </div>
       <div class="card tbl" style="margin-top:16px">
         <table><thead><tr><th>Nombre</th><th>Turno</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead><tbody id="hoy-b"></tbody></table>
@@ -297,7 +326,7 @@
       else if (fr.contentWindow) fr.contentWindow.location.hash = hq;
       return;
     }
-    if (t === 'hoy') loadHoy();
+    if (t === 'hoy') { diaSel = hoyISO(); loadHoy(); }
     if (t === 'semana') loadSemana();
     if (t === 'vacaciones') loadVacaciones();
     if (t === 'personal') renderPersonal();
@@ -399,42 +428,110 @@
   justificarEn('hoy-b', loadHoy);
   justificarEn('d-fich', loadDossier);
 
-  // ---------- HOY ----------
+  // ---------- ASISTENCIA (por día; empieza en hoy) ----------
+  var diaSel = null, calMes = null, calCache = {}, loadSeq = 0;
+  var DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  function fmtLargo(iso) { var d = new Date(iso + 'T12:00:00Z'); return DIAS_L[d.getUTCDay()] + ' ' + d.getUTCDate() + ' de ' + MESES_L[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
   async function loadHoy() {
+    var seq = ++loadSeq;
     try {
       var hoy = hoyISO();
-      $('hoy-t').textContent = 'Asistencia de hoy · ' + fmtD(hoy);
+      if (!diaSel) diaSel = hoy;
+      var dia = diaSel, esHoy = dia === hoy, pasado = dia < hoy;
+      $('hoy-t').textContent = esHoy ? 'Asistencia de hoy' : 'Asistencia';
+      $('dia-lbl').textContent = (esHoy ? 'Hoy · ' : '') + fmtLargo(dia);
+      $('dia-hoy').classList.toggle('hidden', esHoy);
+      $('k-in-l').textContent = esHoy ? 'Dentro ahora' : 'Han fichado';
+      $('k-late-l').textContent = esHoy ? 'Llegadas tarde hoy' : 'Llegadas tarde';
+      $('k-turno-l').textContent = esHoy ? 'Con turno hoy' : 'Con turno';
+      $('hoy-b').innerHTML = '<tr><td colspan="5" class="muted">Cargando…</td></tr>';
       var res = await Promise.all([
-        q(sb.from('jornadas').select('*').eq('fecha', hoy)),
-        turnosEntre(hoy, hoy),
-        ausenciasEn(hoy, hoy)
+        q(sb.from('jornadas').select('*').eq('fecha', dia)),
+        turnosEntre(dia, dia),
+        ausenciasEn(dia, dia)
       ]);
+      if (seq !== loadSeq) return; // ya se eligió otro día
       var jor = {}, tur = {}, aus = {};
       res[0].forEach(function (j) { jor[j.empleado_id] = j; });
       res[1].forEach(function (t) { (tur[t.empleado_id] = tur[t.empleado_id] || []).push(t); });
       res[2].forEach(function (a) { aus[a.empleado_id] = a; });
       var nIn = 0, nLate = 0, nTur = 0, now = new Date().toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
-      var html = emp.filter(function (e) { return e.activo; }).map(function (e) {
+      // Hoy: solo activos. Otro día: también quien fichó o tenía turno ese día (aunque ahora esté inactivo).
+      var lista = emp.filter(function (e) { return e.activo || (!esHoy && (jor[e.id] || tur[e.id])); });
+      var html = lista.map(function (e) {
         var j = jor[e.id] || {}, t = tur[e.id], a = aus[e.id];
         var turno = t ? t.map(function (x) { return hhmm(x.hora_inicio) + '–' + (hhmm(x.hora_fin) || 'fin') + (x.puestos ? ' · ' + x.puestos.nombre : ''); }).join(' / ') : '—';
         if (t) nTur++;
         var st;
-        if (j.entrada && !j.salida) { nIn++; st = '<span class="tag ok">Dentro</span>'; }
-        else if (j.entrada && j.salida) st = '<span class="tag off">Ha salido · ' + horas(j.minutos_trabajados) + '</span>';
+        if (j.entrada && !j.salida) {
+          if (esHoy) { nIn++; st = '<span class="tag ok">Dentro</span>'; }
+          else { nIn++; st = '<span class="tag warn">Sin salida</span>'; }
+        }
+        else if (j.entrada && j.salida) { if (!esHoy) nIn++; st = '<span class="tag off">Ha salido · ' + horas(j.minutos_trabajados) + '</span>'; }
         else if (a) st = '<span class="tag off">' + esc(TIPO_AUS[a.tipo] || a.tipo) + '</span>';
-        else if (t && hhmm(t[0].hora_inicio) < now) st = '<span class="tag warn">No ha fichado</span>';
-        else if (t) st = '<span class="tag">Aún no</span>';
+        else if (t && pasado) st = '<span class="tag warn">No fichó</span>';
+        else if (t && esHoy && hhmm(t[0].hora_inicio) < now) st = '<span class="tag warn">No ha fichado</span>';
+        else if (t && esHoy) st = '<span class="tag">Aún no</span>';
+        else if (t) st = '<span class="tag">Turno previsto</span>';
         else st = '<span class="muted">Libre</span>';
         if (j.minutos_tarde > tol && !j.retraso_justificado) nLate++;
         st += retrasoHtml(j);
         return '<tr><td><b>' + esc(e.nombre_corto) + '</b></td><td>' + esc(turno) + '</td><td>' + hm(j.entrada) + '</td><td>' + hm(j.salida) + '</td><td>' + st + '</td></tr>';
       }).join('');
-      $('hoy-b').innerHTML = html;
+      $('hoy-b').innerHTML = html || '<tr><td colspan="5" class="muted">Nadie en el equipo.</td></tr>';
       $('k-in').textContent = nIn; $('k-late').textContent = nLate; $('k-turno').textContent = nTur;
-      $('hoy-upd').textContent = 'Actualizado ' + now;
-    } catch (e) { fail(e); }
+      $('hoy-upd').textContent = esHoy ? 'Actualizado ' + now : (dia > hoy ? 'Día futuro: solo el horario previsto' : '');
+      delete calCache[dia.slice(0, 7)];
+    } catch (e) { if (seq === loadSeq) fail(e); }
   }
-  $('hoy-ref').addEventListener('click', loadHoy);
+  function irDia(iso) { diaSel = iso; cerrarCal(); loadHoy(); }
+  $('hoy-ref').addEventListener('click', function () { calCache = {}; loadHoy(); });
+  $('dia-prev').addEventListener('click', function () { irDia(isoAdd(diaSel || hoyISO(), -1)); });
+  $('dia-next').addEventListener('click', function () { irDia(isoAdd(diaSel || hoyISO(), 1)); });
+  $('dia-hoy').addEventListener('click', function () { irDia(hoyISO()); });
+
+  // Kalender: maand bekijken en een dag aantikken. Puntje = er is gefichaard (terracotta = iemand te laat).
+  function finMes(m) { var d = new Date(m + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); }
+  function mesAdd(m, n) { var d = new Date(m + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); }
+  async function marcasMes(m) {
+    if (calCache[m]) return calCache[m];
+    var r = await q(sb.from('jornadas').select('fecha,entrada,minutos_tarde,retraso_justificado').gte('fecha', m + '-01').lte('fecha', finMes(m)));
+    var out = {};
+    r.forEach(function (j) {
+      if (!j.entrada) return;
+      var tarde = j.minutos_tarde > tol && !j.retraso_justificado;
+      out[j.fecha] = out[j.fecha] === 'tarde' || tarde ? 'tarde' : 'ok';
+    });
+    calCache[m] = out; return out;
+  }
+  function pintarCal(marcas) {
+    var m = calMes, hoy = hoyISO(), d1 = new Date(m + '-01T12:00:00Z');
+    var vacios = (d1.getUTCDay() + 6) % 7, nDias = Number(finMes(m).slice(8, 10));
+    var h = '<div class="cab"><button type="button" data-cal="-1" aria-label="Mes anterior">‹</button><b>' + MESES_L[d1.getUTCMonth()] + ' ' + d1.getUTCFullYear() + '</b><button type="button" data-cal="1" aria-label="Mes siguiente">›</button></div><div class="g">';
+    ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(function (x) { h += '<div class="ds">' + x + '</div>'; });
+    for (var i = 0; i < vacios; i++) h += '<div></div>';
+    for (var n = 1; n <= nDias; n++) {
+      var iso = m + '-' + String(n).padStart(2, '0'), wd = (vacios + n - 1) % 7, mk = marcas && marcas[iso];
+      h += '<button type="button" class="d' + (iso === hoy ? ' hoy' : '') + (iso === diaSel ? ' sel' : '') + (wd === 6 ? ' dom' : '') + '" data-dia="' + iso + '" aria-label="' + esc(fmtLargo(iso)) + '">' + n +
+        (mk ? '<span class="pt' + (mk === 'tarde' ? ' tarde' : '') + '"></span>' : '') + '</button>';
+    }
+    h += '</div><div class="ley"><span><i></i>Fichajes</span><span><i class="tarde"></i>Alguien llegó tarde</span></div>';
+    $('cal').innerHTML = h;
+  }
+  async function verMes(m) {
+    calMes = m; pintarCal(calCache[m] || null);
+    try { var mk = await marcasMes(m); if (calMes === m) pintarCal(mk); } catch (e) { /* kalender werkt ook zonder puntjes */ }
+  }
+  function abrirCal() { $('cal').classList.remove('hidden'); $('dia-btn').setAttribute('aria-expanded', 'true'); verMes((diaSel || hoyISO()).slice(0, 7)); }
+  function cerrarCal() { $('cal').classList.add('hidden'); $('dia-btn').setAttribute('aria-expanded', 'false'); }
+  $('dia-btn').addEventListener('click', function (ev) { ev.stopPropagation(); if ($('cal').classList.contains('hidden')) abrirCal(); else cerrarCal(); });
+  $('cal').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var c = ev.target.closest('[data-cal]'); if (c) { verMes(mesAdd(calMes, Number(c.dataset.cal))); return; }
+    var d = ev.target.closest('[data-dia]'); if (d) irDia(d.dataset.dia);
+  });
+  document.addEventListener('click', function () { if (!$('cal').classList.contains('hidden')) cerrarCal(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('cal').classList.contains('hidden')) cerrarCal(); });
 
   // ---------- HORAS (semana / mes) ----------
   var per = { modo: 'semana', desde: null, hasta: null };
