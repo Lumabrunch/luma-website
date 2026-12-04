@@ -58,6 +58,9 @@
   #d-res table td,#d-res table th{padding:7px 10px}
   #d-res td.neg{color:var(--terracota);font-weight:700}
   #d-hist td.neg{color:var(--terracota);font-weight:700}
+  #d-of table{max-width:560px}#d-of td,#d-of th{padding:7px 10px}
+  #d-of tr.libre td{color:#A5A897}
+  #d-of tr.tot td{border-top:2px solid var(--suave);font-weight:800;border-bottom:0}
   #d-hist tr.sel td{background:var(--suave)}
   #d-hist tr.vacio td{color:#A5A897}
   #d-hist td,#d-hist th{padding:7px 10px}
@@ -248,6 +251,12 @@
           <div id="d-res-b"><div class="muted">Cargando…</div></div>
         </div>
 
+        <div class="card" id="d-of">
+          <h2 class="f" style="margin:0">Horario oficial (nómina)</h2>
+          <div class="muted" id="d-of-sub" style="margin:4px 0 10px"></div>
+          <div id="d-of-b"></div>
+        </div>
+
         <div class="card" id="d-hist">
           <div class="row between">
             <h2 class="f" style="margin:0">Horas por semana y por mes</h2>
@@ -276,7 +285,7 @@
           </div>
           <div class="msg" id="d-msg"></div>
           <h3 class="f" style="margin:16px 0 6px;font-size:17px">Historial de contrato</h3>
-          <div class="tbl"><table><thead><tr><th>Desde</th><th class="num">Horas/semana</th><th>Origen</th></tr></thead><tbody id="d-cont"></tbody></table></div>
+          <div class="tbl"><table><thead><tr><th>Desde</th><th class="num">Horas/semana</th><th>Días (nómina)</th><th>Origen</th></tr></thead><tbody id="d-cont"></tbody></table></div>
           <p class="muted" style="margin:6px 0 0">Las horas de cada semana se comparan con el contrato vigente esa semana. Una nómina nueva añade aquí una línea automáticamente.</p>
         </div>
 
@@ -349,6 +358,41 @@
     if (!l || !l.length) { var e = empById[empId]; return e && e.horas_semana != null ? Number(e.horas_semana) : null; }
     for (var i = 0; i < l.length; i++) { if (l[i].desde <= fecha) h = l[i].horas_semana; else break; }
     return h == null ? null : Number(h);
+  }
+  // ---------- horario oficial (de la nómina) ----------
+  var DIAS_SEM = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  function toMinH(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
+  function numES(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+  function diasCorto(hor) { return (hor || []).map(function (d) { return DIAS_SEM[d.dia].slice(0, 3); }).join(', '); }
+  function pintarOficial(e) {
+    var l = contratos[e.id] || [], hoy = hoyISO(), vig = null, conHor = null;
+    l.forEach(function (c) { if (c.desde <= hoy) { vig = c; if (c.horario_oficial && c.horario_oficial.length) conHor = c; } });
+    var c = vig && vig.horario_oficial && vig.horario_oficial.length ? vig : null;
+    if (!c) {
+      $('d-of-sub').textContent = '';
+      $('d-of-b').innerHTML = '<p class="muted" style="margin:0">' + (vig && vig.horas_semana >= 40
+        ? 'Jornada completa (' + numES(Number(vig.horas_semana)) + ' h/semana): la nómina no indica días.'
+        : 'Todavía no hay días en la nómina para ' + esc(e.nombre_corto) + '. Se rellena solo cuando llega la próxima nómina a Drive › Nóminas.') +
+        (conHor ? ' Último horario conocido: ' + esc(diasCorto(conHor.horario_oficial)) + ' (desde ' + conHor.desde.split('-').reverse().join('/') + ').' : '') + '</p>';
+      return;
+    }
+    var porDia = {}; c.horario_oficial.forEach(function (d) { porDia[d.dia] = d; });
+    var tot = 0, ndias = 0, aviso = false, h = '<div class="tbl"><table><thead><tr><th>Día</th><th>Horario</th><th class="num">Horas</th></tr></thead><tbody>';
+    for (var dn = 1; dn <= 7; dn++) {
+      var d = porDia[dn];
+      if (!d) { if (dn < 7) h += '<tr class="libre"><td>' + DIAS_SEM[dn] + '</td><td>Libre</td><td class="num">—</td></tr>'; continue; }
+      tot += Number(d.horas) || 0; ndias++;
+      var tramo = d.entrada && d.salida ? d.entrada + ' – ' + d.salida + (d.entrada2 && d.salida2 ? ' y ' + d.entrada2 + ' – ' + d.salida2 : '') : '—';
+      var dur = d.entrada && d.salida ? toMinH(d.salida) - toMinH(d.entrada) + (d.entrada2 && d.salida2 ? toMinH(d.salida2) - toMinH(d.entrada2) : 0) : null;
+      var mal = dur != null && Math.abs(dur - Number(d.horas) * 60) > 1;
+      if (mal) aviso = true;
+      h += '<tr><td><b>' + DIAS_SEM[dn] + '</b></td><td>' + tramo + (mal ? ' <span class="tag warn" title="Las horas de entrada y salida no coinciden con las horas del día">⚠ ' + numES(dur / 60) + ' h entre entrada y salida</span>' : '') +
+        '</td><td class="num">' + numES(Number(d.horas)) + ' h' + (d.compl ? ' <span class="muted">(+' + numES(d.compl) + ' compl.)</span>' : '') + '</td></tr>';
+    }
+    h += '<tr class="tot"><td>Total</td><td>' + ndias + ' día' + (ndias === 1 ? '' : 's') + ' por semana</td><td class="num">' + numES(tot) + ' h</td></tr></tbody></table></div>';
+    if (aviso) h += '<p class="muted" style="margin:8px 0 0">⚠ En la nómina las horas de entrada y salida no cuadran con las horas del día: conviene comentarlo con la gestoría.</p>';
+    $('d-of-sub').textContent = 'Según ' + (c.nota || 'la nómina') + ' · vigente desde ' + c.desde.split('-').reverse().join('/') + '. Es el horario que consta para la gestoría, no el horario real de cada semana (ese está en Horario).';
+    $('d-of-b').innerHTML = h;
   }
   // minutos de contrato de d a h, día a día (1/7 de la semana por día natural)
   function contratoDias(e, d, h) {
@@ -434,7 +478,7 @@
   async function loadBase() {
     emp = await q(sb.from('empleados').select('id,nombre,apellidos,nombre_corto,puesto_nomina,fecha_antiguedad,horas_semana,email,activo').order('nombre_corto'));
     empById = {}; emp.forEach(function (e) { empById[e.id] = e; });
-    var cs = await q(sb.from('contratos_horas').select('id,empleado_id,desde,horas_semana,fuente,file_id,nota,creado').order('desde'));
+    var cs = await q(sb.from('contratos_horas').select('id,empleado_id,desde,horas_semana,fuente,file_id,nota,creado,horario_oficial').order('desde'));
     contratos = {}; cs.forEach(function (c) { (contratos[c.empleado_id] = contratos[c.empleado_id] || []).push(c); });
     var a = await q(sb.from('ajustes').select('clave,valor').eq('clave', 'tolerancia_min'));
     if (a[0]) tol = Number(a[0].valor) || 5;
@@ -933,11 +977,13 @@
     $('d-info').textContent = (e.puesto_nomina || '') + (e.fecha_antiguedad ? ' · antigüedad ' + e.fecha_antiguedad.split('-').reverse().join('/') : '');
     $('d-corto').value = e.nombre_corto; $('d-horas').value = e.horas_semana == null ? '' : e.horas_semana;
     $('d-desde-l').classList.add('hidden'); $('d-desde').value = hoyISO();
+    pintarOficial(e);
     var FUENTE = { inicial: 'Valor inicial', nomina: 'Nómina', manual: 'Cambio manual' };
     $('d-cont').innerHTML = (contratos[e.id] || []).slice().reverse().map(function (c, i) {
       return '<tr><td>' + c.desde.split('-').reverse().join('/') + (i === 0 ? ' <span class="tag ok">vigente</span>' : '') + '</td><td class="num">' + (c.horas_semana != null ? String(Number(c.horas_semana)).replace('.', ',') + ' h' : '—') +
+        '</td><td>' + (c.horario_oficial && c.horario_oficial.length ? esc(diasCorto(c.horario_oficial)) : '<span class="muted">—</span>') +
         '</td><td class="muted">' + esc(FUENTE[c.fuente] || c.fuente) + (c.nota ? ' · ' + esc(c.nota) : '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="3" class="muted">Sin historial.</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="muted">Sin historial.</td></tr>';
     $('d-email').value = e.email || ''; $('d-activo').value = e.activo ? '1' : '0';
     try {
       var desde = isoAdd(hoyISO(), -31);
