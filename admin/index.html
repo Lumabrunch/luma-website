@@ -269,11 +269,15 @@
           <div class="form" style="margin-top:14px">
             <label>Nombre en la tableta<input id="d-corto"></label>
             <label>Horas/semana (contrato)<input id="d-horas" type="number" step="0.5" min="0"></label>
+            <label class="hidden" id="d-desde-l">Desde (fecha del cambio)<input id="d-desde" type="date"></label>
             <label>E-mail (para avisos)<input id="d-email" type="email"></label>
             <label>Estado<select id="d-activo"><option value="1">Con contrato</option><option value="0">Ya no trabaja</option></select></label>
             <button class="btn" id="d-save" type="button">Guardar</button>
           </div>
           <div class="msg" id="d-msg"></div>
+          <h3 class="f" style="margin:16px 0 6px;font-size:17px">Historial de contrato</h3>
+          <div class="tbl"><table><thead><tr><th>Desde</th><th class="num">Horas/semana</th><th>Origen</th></tr></thead><tbody id="d-cont"></tbody></table></div>
+          <p class="muted" style="margin:6px 0 0">Las horas de cada semana se comparan con el contrato vigente esa semana. Una nómina nueva añade aquí una línea automáticamente.</p>
         </div>
 
         <div class="card">
@@ -338,6 +342,20 @@
   function fmtD(iso) { var d = new Date(iso + 'T12:00:00Z'); return DIAS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MES[d.getUTCMonth()]; }
   function hm(ts) { return ts ? new Date(ts).toLocaleTimeString('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : '—'; }
   function hhmm(t) { return t ? t.slice(0, 5) : null; }
+  // ---------- contrato vigente (contratos_horas) ----------
+  var contratos = {};
+  function horasEn(empId, fecha) {
+    var l = contratos[empId], h = null;
+    if (!l || !l.length) { var e = empById[empId]; return e && e.horas_semana != null ? Number(e.horas_semana) : null; }
+    for (var i = 0; i < l.length; i++) { if (l[i].desde <= fecha) h = l[i].horas_semana; else break; }
+    return h == null ? null : Number(h);
+  }
+  // minutos de contrato de d a h, día a día (1/7 de la semana por día natural)
+  function contratoDias(e, d, h) {
+    var m = 0, alguno = false;
+    for (var f = d; f <= h; f = isoAdd(f, 1)) { var x = horasEn(e.id, f); if (x != null) { alguno = true; m += x * 60 / 7; } }
+    return alguno ? Math.round(m) : null;
+  }
   function horas(min) { if (min == null) return '—'; var s = min < 0 ? '−' : ''; min = Math.abs(Math.round(min)); return s + Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0') + ' h'; }
 
   // ---------- vistas ----------
@@ -416,6 +434,8 @@
   async function loadBase() {
     emp = await q(sb.from('empleados').select('id,nombre,apellidos,nombre_corto,puesto_nomina,fecha_antiguedad,horas_semana,email,activo').order('nombre_corto'));
     empById = {}; emp.forEach(function (e) { empById[e.id] = e; });
+    var cs = await q(sb.from('contratos_horas').select('id,empleado_id,desde,horas_semana,fuente,file_id,nota,creado').order('desde'));
+    contratos = {}; cs.forEach(function (c) { (contratos[c.empleado_id] = contratos[c.empleado_id] || []).push(c); });
     var a = await q(sb.from('ajustes').select('clave,valor').eq('clave', 'tolerancia_min'));
     if (a[0]) tol = Number(a[0].valor) || 5;
   }
@@ -600,7 +620,7 @@
           if (j.entrada && !j.salida && j.fecha < hoyISO()) sinSalida++;
           if (j.minutos_tarde > tol && !j.retraso_justificado) tarde++;
         });
-        var contrato = e.horas_semana != null ? Math.round(e.horas_semana * 60 * (per.modo === 'semana' ? 1 : dias / 7)) : null;
+        var contrato = contratoDias(e, per.desde, per.hasta);
         var a = aus.filter(function (x) { return x.empleado_id === e.id; });
         return { e: e, js: js, trab: trab, prev: prev, contrato: contrato, sinSalida: sinSalida, tarde: tarde, aus: a, diasTrab: diasTrab };
       });
@@ -762,14 +782,16 @@
   var REG_INICIO = '2026-11-23';
   function parcial(d, h) { return h >= hoyISO() || d < REG_INICIO; }
   function contratoMin(e, d, h) {
-    if (e.horas_semana == null) return null;
     var hoy = hoyISO();
     if (parcial(d, h)) {
-      var ab = 0, ini = d < REG_INICIO ? REG_INICIO : d, fin = h > hoy ? hoy : h;
-      for (var f = ini; f <= fin; f = isoAdd(f, 1)) if (new Date(f + 'T12:00:00Z').getUTCDay() !== 0) ab++;
-      return Math.round(e.horas_semana * 60 * ab / 6);
+      var m = 0, alguno = false, ini = d < REG_INICIO ? REG_INICIO : d, fin = h > hoy ? hoy : h;
+      for (var f = ini; f <= fin; f = isoAdd(f, 1)) {
+        if (new Date(f + 'T12:00:00Z').getUTCDay() === 0) continue;
+        var x = horasEn(e.id, f); if (x != null) { alguno = true; m += x * 60 / 6; }
+      }
+      return alguno ? Math.round(m) : null;
     }
-    return Math.round(e.horas_semana * 60 * (diasEntre(d, h) / 7));
+    return contratoDias(e, d, h);
   }
   // ---------- historial de horas (semanas / meses) ----------
   var dh = { modo: 'semana', fin: null, filas: [], aus: [] };
@@ -910,6 +932,12 @@
     $('d-nombre').textContent = e.nombre + ' ' + (e.apellidos || '');
     $('d-info').textContent = (e.puesto_nomina || '') + (e.fecha_antiguedad ? ' · antigüedad ' + e.fecha_antiguedad.split('-').reverse().join('/') : '');
     $('d-corto').value = e.nombre_corto; $('d-horas').value = e.horas_semana == null ? '' : e.horas_semana;
+    $('d-desde-l').classList.add('hidden'); $('d-desde').value = hoyISO();
+    var FUENTE = { inicial: 'Valor inicial', nomina: 'Nómina', manual: 'Cambio manual' };
+    $('d-cont').innerHTML = (contratos[e.id] || []).slice().reverse().map(function (c, i) {
+      return '<tr><td>' + c.desde.split('-').reverse().join('/') + (i === 0 ? ' <span class="tag ok">vigente</span>' : '') + '</td><td class="num">' + (c.horas_semana != null ? String(Number(c.horas_semana)).replace('.', ',') + ' h' : '—') +
+        '</td><td class="muted">' + esc(FUENTE[c.fuente] || c.fuente) + (c.nota ? ' · ' + esc(c.nota) : '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="3" class="muted">Sin historial.</td></tr>';
     $('d-email').value = e.email || ''; $('d-activo').value = e.activo ? '1' : '0';
     try {
       var desde = isoAdd(hoyISO(), -31);
@@ -948,11 +976,25 @@
   }
   $('d-save').addEventListener('click', async function () {
     try {
-      var h = $('d-horas').value;
-      await q(sb.from('empleados').update({ nombre_corto: $('d-corto').value.trim(), horas_semana: h === '' ? null : Number(h), email: $('d-email').value.trim() || null, activo: $('d-activo').value === '1' }).eq('id', selEmp));
+      var h = $('d-horas').value, nueva = h === '' ? null : Number(h), e0 = empById[selEmp];
+      var cambio = (e0.horas_semana == null ? null : Number(e0.horas_semana)) !== nueva;
+      if (cambio) {
+        var desde = $('d-desde').value;
+        if (!desde) { $('d-desde-l').classList.remove('hidden'); throw new Error('Indica desde qué fecha valen las horas nuevas.'); }
+        await q(sb.from('contratos_horas').upsert({ empleado_id: selEmp, desde: desde, horas_semana: nueva, fuente: 'manual', file_id: null, nota: 'Cambiado en el admin' }, { onConflict: 'empleado_id,desde' }));
+        var cs = await q(sb.from('contratos_horas').select('horas_semana,desde').eq('empleado_id', selEmp).order('desde', { ascending: false }).limit(1));
+        if (cs[0]) nueva = cs[0].horas_semana; // horas actuales = contrato más reciente
+      }
+      await q(sb.from('empleados').update({ nombre_corto: $('d-corto').value.trim(), horas_semana: nueva, email: $('d-email').value.trim() || null, activo: $('d-activo').value === '1' }).eq('id', selEmp));
       await loadBase(); renderPersonal(); loadDossier();
       $('d-msg').className = 'msg ok'; $('d-msg').textContent = 'Guardado.';
     } catch (e) { $('d-msg').className = 'msg err'; $('d-msg').textContent = e.message; }
+  });
+  $('d-horas').addEventListener('input', function () {
+    var e0 = empById[selEmp]; if (!e0) return;
+    var v = $('d-horas').value, cur = e0.horas_semana == null ? '' : String(Number(e0.horas_semana));
+    var igual = v === '' || cur === '' ? v === cur : Number(v) === Number(cur);
+    $('d-desde-l').classList.toggle('hidden', igual);
   });
   $('d-pin').addEventListener('click', function () {
     var e = empById[selEmp];
@@ -1044,7 +1086,7 @@
     try { var c = await q(sb.rpc('admin_codigo_tablet')); $('tb-code').textContent = c; } catch (e) { fail(e); }
   });
 
-  window.LumaAdmin = { sb: sb, q: q, esc: esc, dlg: dlg, closeDlg: closeDlg, fail: fail, $: $ };
+  window.LumaAdmin = { sb: sb, q: q, esc: esc, dlg: dlg, closeDlg: closeDlg, fail: fail, $: $, horasEn: horasEn };
 
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') view('v-login'); });
   window.addEventListener('hashchange', function () {
