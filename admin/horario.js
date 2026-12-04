@@ -48,7 +48,7 @@
     '.ab.otra{background:#EDE9F5;color:#4B3F78}' +
     '.ab.peq{min-height:0;padding:3px 6px;font-size:11px}' +
     '.hw{position:absolute;bottom:6px;right:9px;font-size:14px;color:#8A3B1E;font-weight:800}' +
-    '.hz-res{display:grid;grid-template-columns:1fr;gap:16px}.hz-res>.card:last-child table{max-width:620px}' +
+    '.hz-res{display:grid;grid-template-columns:1fr;gap:16px}.hz-res>.card:first-child table{max-width:620px}' +
     '.hz-res table{min-width:0}.hz-res td,.hz-res th{padding:6px 7px;font-size:14px}' +
     '.hz-res th{font-size:11.5px}' +
     '.hz-res td:first-child{white-space:nowrap}.hz-res td.n,.hz-res th.n{text-align:center;font-variant-numeric:tabular-nums}' +
@@ -277,16 +277,16 @@
   }
   function resumen(p, emps, cel) {
     var dias = diasPeriodo(p), wk = semanas(p);
-    var h = '<div class="card tbl"><h2 class="f">Personas por puesto y día</h2><table><thead><tr><th>Puesto</th>' +
+    var h = '', pp = '<div class="card tbl"><h2 class="f">Personas por puesto y día</h2><table><thead><tr><th>Puesto</th>' +
       dias.map(function (f) { return '<th class="n">' + DIAS[dow(f)] + '<br>' + Number(f.slice(8)) + '</th>'; }).join('') + '</tr></thead><tbody>';
     var usados = {}; S.turnos.forEach(function (t) { usados[t.puesto_id] = 1; });
     S.puestos.filter(function (x) { return usados[x.id] || x.nombre !== 'Ayudante sala'; }).forEach(function (x) {
-      h += '<tr><td><span class="sw-p" style="background:' + esc(x.color) + '"></span>' + esc(x.nombre) + '</td>' + dias.map(function (f) {
+      pp += '<tr><td><span class="sw-p" style="background:' + esc(x.color) + '"></span>' + esc(x.nombre) + '</td>' + dias.map(function (f) {
         var n = S.turnos.filter(function (t) { return t.fecha === f && t.puesto_id === x.id; }).length;
         return '<td class="n' + (n ? '' : ' z') + '">' + n + '</td>';
       }).join('') + '</tr>';
     });
-    h += '<tr><td><b>Total personas</b></td>' + dias.map(function (f) {
+    pp += '<tr><td><b>Total personas</b></td>' + dias.map(function (f) {
       var s = {}; S.turnos.forEach(function (t) { if (t.fecha === f) s[t.empleado_id] = 1; });
       return '<td class="n"><b>' + Object.keys(s).length + '</b></td>';
     }).join('') + '</tr></tbody></table></div>';
@@ -300,7 +300,7 @@
       }).join('') + '</tr>';
     });
     h += '</tbody></table><p class="muted" style="margin:8px 0 0">Sin hora de fin cuenta hasta las 16:00 (igual que en Horas).</p></div>';
-    return '<div class="hz-res">' + h + '</div>';
+    return '<div class="hz-res">' + h + pp + '</div>';
   }
 
   function pintar() {
@@ -324,13 +324,13 @@
     av.forEach(function (a) { if (a.f) marcas[k(a.e, a.f)] = 1; });
     if (av.length) h += '<div class="hz-av"><h2 class="f">Avisos (' + av.length + ')</h2><ul>' + av.map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul><div style="font-size:13px;margin-top:6px">Solo son avisos: puedes guardar igualmente.</div></div>';
     var emps = visibles(), cel = celdas(S.turnos);
-    h += resumen(p, emps, cel);
     semanas(p).forEach(function (l, i) {
       h += '<div class="card hz-grid"><div class="row between"><h2 class="f" style="margin:0">Semana ' + (i + 1) + ' · ' + fC(l) + ' – ' + fC(add(l, 5)) + '</h2>' +
         (i === 0 ? '<label class="chk" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="hz-todos"' + (S.todos ? ' checked' : '') + ' style="width:20px;height:20px"> Mostrar a todo el personal</label>' : '') +
         '</div><div class="tbl" style="margin-top:10px">' + tablaSemana(l, p, emps, cel, false, marcas) + '</div></div>';
     });
     h += '<div class="card">' + leyenda('hz-ley') + '<p class="muted" style="margin:10px 0 0">Toca una casilla para cambiar, quitar, copiar o intercambiar un turno. Toca una casilla LIBRE para crear un turno nuevo.</p></div>';
+    h += resumen(p, emps, cel);
     sec.innerHTML = h;
     enlazar();
   }
