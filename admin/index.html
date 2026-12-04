@@ -57,6 +57,10 @@
   .res-k .n.mal{color:var(--terracota)}
   #d-res table td,#d-res table th{padding:7px 10px}
   #d-res td.neg{color:var(--terracota);font-weight:700}
+  #d-hist td.neg{color:var(--terracota);font-weight:700}
+  #d-hist tr.sel td{background:var(--suave)}
+  #d-hist tr.vacio td{color:#A5A897}
+  #d-hist td,#d-hist th{padding:7px 10px}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   .between{justify-content:space-between}
   .tbl{overflow-x:auto}
@@ -242,6 +246,22 @@
           <h2 class="f" id="d-nombre" style="margin:0"></h2>
           <div class="muted" id="d-info" style="margin:6px 0 14px"></div>
           <div id="d-res-b"><div class="muted">Cargando…</div></div>
+        </div>
+
+        <div class="card" id="d-hist">
+          <div class="row between">
+            <h2 class="f" style="margin:0">Horas por semana y por mes</h2>
+            <div class="row">
+              <div class="pills"><button class="pill on" type="button" data-hmodo="semana">Semanas</button><button class="pill" type="button" data-hmodo="mes">Meses</button></div>
+              <button class="btn o s" id="dh-prev" type="button">← Anteriores</button><button class="btn o s" id="dh-next" type="button">Siguientes →</button>
+            </div>
+          </div>
+          <div class="tbl" style="margin-top:10px"><table><thead><tr><th id="dh-col">Semana</th><th class="num">Contrato</th><th class="num">Según horario</th><th class="num">Trabajado</th><th class="num">Diferencia</th><th class="num">Días</th><th>Avisos</th></tr></thead><tbody id="dh-b"></tbody></table></div>
+          <p class="muted" style="margin:8px 0 0">Toca una fila para ver los días. Horas en h (decimal). Los datos empiezan el 23/11/2026 (primer horario); el contrato cuenta desde ese día. Periodo en curso: hasta hoy.</p>
+          <div class="hidden" id="dh-det" style="margin-top:14px">
+            <h2 class="f" id="dh-det-t" style="font-size:18px"></h2>
+            <div class="tbl"><table><thead><tr><th>Día</th><th>Horario</th><th>Entrada</th><th>Salida</th><th class="num">Horas</th><th>Nota</th></tr></thead><tbody id="dh-det-b"></tbody></table></div>
+          </div>
         </div>
 
         <div class="card">
@@ -737,6 +757,107 @@
   }
   function resDesde() { var p = resPeriodos(), d = isoAdd(hoyISO(), -30); p.forEach(function (x) { if (x.d < d) d = x.d; }); return d; }
   function resHasta() { var p = resPeriodos(), h = hoyISO(); p.forEach(function (x) { if (x.h > h) h = x.h; }); return h; }
+  // minutos de contrato en un periodo; en curso: solo hasta hoy, repartido en 6 días de apertura (lun–sáb)
+  // y antes del primer horario (REG_INICIO) no hay registro: el contrato empieza a contar ese día
+  var REG_INICIO = '2026-11-23';
+  function parcial(d, h) { return h >= hoyISO() || d < REG_INICIO; }
+  function contratoMin(e, d, h) {
+    if (e.horas_semana == null) return null;
+    var hoy = hoyISO();
+    if (parcial(d, h)) {
+      var ab = 0, ini = d < REG_INICIO ? REG_INICIO : d, fin = h > hoy ? hoy : h;
+      for (var f = ini; f <= fin; f = isoAdd(f, 1)) if (new Date(f + 'T12:00:00Z').getUTCDay() !== 0) ab++;
+      return Math.round(e.horas_semana * 60 * ab / 6);
+    }
+    return Math.round(e.horas_semana * 60 * (diasEntre(d, h) / 7));
+  }
+  // ---------- historial de horas (semanas / meses) ----------
+  var dh = { modo: 'semana', fin: null, filas: [], aus: [] };
+  function dhPeriodos() {
+    var hoy = hoyISO(), out = [], i;
+    if (dh.modo === 'semana') {
+      var l = dh.fin || lunes(hoy);
+      for (i = 0; i < 12; i++) { var d = isoAdd(l, -7 * i); out.push({ d: d, h: isoAdd(d, 6), t: 'Sem. ' + fmtD(d).slice(4) + ' – ' + fmtD(isoAdd(d, 6)).slice(4) }); }
+    } else {
+      var m = dh.fin || hoy.slice(0, 7);
+      for (i = 0; i < 12; i++) { var mm = mesAdd(m, -i); out.push({ d: mm + '-01', h: finMes(mm), t: MESES_L[Number(mm.slice(5)) - 1].replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + mm.slice(0, 4) }); }
+    }
+    return out;
+  }
+  async function loadHist(e) {
+    var per = dhPeriodos(), hoy = hoyISO();
+    $('dh-col').textContent = dh.modo === 'semana' ? 'Semana' : 'Mes';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hmodo]'), function (b) { b.classList.toggle('on', b.dataset.hmodo === dh.modo); });
+    $('dh-next').disabled = per[0].h >= hoy;
+    $('dh-det').classList.add('hidden');
+    $('dh-b').innerHTML = '<tr><td colspan="7" class="muted">Cargando…</td></tr>';
+    var desde = per[per.length - 1].d, hasta = per[0].h;
+    var jor = await q(sb.from('jornadas').select('*').eq('empleado_id', e.id).gte('fecha', desde).lte('fecha', hasta));
+    if (selEmp !== e.id) return;
+    dh.filas = per.map(function (p) {
+      var curso = p.h >= hoy, h = curso ? hoy : p.h;
+      var js = jor.filter(function (j) { return j.fecha >= p.d && j.fecha <= h; }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+      var r = { p: p, curso: curso, js: js, trab: 0, prev: 0, dias: 0, tarde: 0, sinSal: 0, sinFich: 0 };
+      js.forEach(function (j) {
+        r.trab += j.minutos_trabajados || 0; r.prev += j.minutos_previstos || 0;
+        if (j.entrada) r.dias++;
+        if (j.entrada && j.minutos_tarde > tol && !j.retraso_justificado) r.tarde++;
+        if (j.entrada && !j.salida && j.fecha < hoy) r.sinSal++;
+        if (j.turno_inicio && !j.entrada && j.fecha < hoy) r.sinFich++;
+      });
+      r.contrato = contratoMin(e, p.d, p.h);
+      r.aus = dh.aus.filter(function (a) { return a.desde <= h && (!a.hasta || a.hasta >= p.d); });
+      return r;
+    });
+    $('dh-b').innerHTML = dh.filas.map(function (r, i) {
+      var vacio = !r.js.length && !r.aus.length;
+      var av = [];
+      if (r.tarde) av.push('<span class="tag warn">' + r.tarde + '× tarde</span>');
+      if (r.sinSal) av.push('<span class="tag warn">' + r.sinSal + '× sin salida</span>');
+      if (r.sinFich) av.push('<span class="tag warn">' + r.sinFich + '× no fichó</span>');
+      r.aus.forEach(function (a) { av.push('<span class="tag off">' + esc(TIPO_AUS[a.tipo] || a.tipo) + '</span>'); });
+      var dif = r.contrato != null && !vacio ? r.trab - r.contrato : null;
+      var nota = r.curso && r.p.d < REG_INICIO ? '23/11 – hoy' : r.curso ? 'hasta hoy' : r.p.d < REG_INICIO && r.p.h >= REG_INICIO ? 'desde 23/11' : '';
+      return '<tr class="click' + (vacio ? ' vacio' : '') + '" data-i="' + i + '"><td><b>' + esc(r.p.t) + '</b>' + (nota ? ' <span class="muted">(' + nota + ')</span>' : '') + '</td>' +
+        '<td class="num">' + (vacio ? '—' : h1(r.contrato)) + '</td><td class="num">' + (r.prev ? h1(r.prev) : '—') + '</td><td class="num"><b>' + (vacio ? '—' : h1(r.trab)) + '</b></td>' +
+        '<td class="num' + (dif != null && dif < 0 ? ' neg' : '') + '">' + hdif(dif) + '</td><td class="num">' + (vacio ? '—' : r.dias) + '</td><td>' + (vacio ? '<span class="muted">Sin datos</span>' : av.join(' ')) + '</td></tr>';
+    }).join('');
+    Array.prototype.forEach.call($('dh-b').querySelectorAll('tr'), function (tr) { tr.addEventListener('click', function () { dhDetalle(+tr.dataset.i); }); });
+  }
+  function dhDetalle(i) {
+    var r = dh.filas[i], hoy = hoyISO();
+    Array.prototype.forEach.call($('dh-b').querySelectorAll('tr'), function (tr) { tr.classList.toggle('sel', +tr.dataset.i === i); });
+    $('dh-det-t').textContent = r.p.t + ' · día por día';
+    if (!r.js.length && !r.aus.length) return;
+    var html = '', f = r.p.d < REG_INICIO ? REG_INICIO : r.p.d, h = r.curso ? hoy : r.p.h;
+    while (f <= h) {
+      var dow = new Date(f + 'T12:00:00Z').getUTCDay();
+      var j = r.js.filter(function (x) { return x.fecha === f; })[0] || {};
+      if (dow !== 0 || j.entrada) {
+        var nota = [];
+        if (j.entrada && !j.salida && f < hoy) nota.push('<span class="tag warn">Sin salida</span>');
+        if (j.entrada && j.minutos_tarde > tol) nota.push('<span class="tag ' + (j.retraso_justificado ? 'ok' : 'warn') + '">' + j.minutos_tarde + ' min tarde' + (j.retraso_justificado ? ' · Justificado' : '') + '</span>');
+        if (j.turno_inicio && !j.entrada && f < hoy) nota.push('<span class="tag warn">No fichó</span>');
+        r.aus.forEach(function (a) { if (a.desde <= f && (!a.hasta || a.hasta >= f)) nota.push('<span class="tag off">' + esc(TIPO_AUS[a.tipo] || a.tipo) + '</span>'); });
+        html += '<tr><td>' + fmtD(f) + '</td><td>' + (j.turno_inicio ? hhmm(j.turno_inicio) + '–' + (hhmm(j.turno_fin) || 'fin') : '<span class="muted">Libre</span>') + '</td><td>' + hm(j.entrada) + '</td><td>' + hm(j.salida) +
+          '</td><td class="num">' + (j.minutos_trabajados != null ? h1(j.minutos_trabajados) : '—') + '</td><td>' + nota.join(' ') + '</td></tr>';
+      }
+      f = isoAdd(f, 1);
+    }
+    $('dh-det-b').innerHTML = html || '<tr><td colspan="6" class="muted">Sin días.</td></tr>';
+    $('dh-det').classList.remove('hidden');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hmodo]'), function (b) {
+    b.addEventListener('click', function () { dh.modo = b.dataset.hmodo; dh.fin = null; var e = empById[selEmp]; if (e) loadHist(e).catch(fail); });
+  });
+  function dhMover(n) {
+    var e = empById[selEmp]; if (!e) return;
+    if (dh.modo === 'semana') { var l = isoAdd(dh.fin || lunes(hoyISO()), 7 * n); dh.fin = l >= lunes(hoyISO()) ? null : l; }
+    else { var m = mesAdd(dh.fin || hoyISO().slice(0, 7), n); dh.fin = m >= hoyISO().slice(0, 7) ? null : m; }
+    loadHist(e).catch(fail);
+  }
+  $('dh-prev').addEventListener('click', function () { dhMover(-12); });
+  $('dh-next').addEventListener('click', function () { dhMover(12); });
   function pintarResumen(e, jor, aus, saldo) {
     var hoy = hoyISO(), d30 = isoAdd(hoy, -30);
     // mismas cuentas que en «Horas trabajadas»
@@ -745,12 +866,7 @@
       var curso = p.h >= hoy, h = curso ? hoy : p.h;
       var trab = 0, prev = 0, dias = 0;
       jor.forEach(function (j) { if (j.fecha >= p.d && j.fecha <= h) { trab += j.minutos_trabajados || 0; prev += j.minutos_previstos || 0; if (j.entrada) dias++; } });
-      var contrato = null;
-      if (e.horas_semana != null) {
-        if (curso) { var ab = 0; for (var f = p.d; f <= h; f = isoAdd(f, 1)) if (new Date(f + 'T12:00:00Z').getUTCDay() !== 0) ab++; contrato = Math.round(e.horas_semana * 60 * ab / 6); }
-        else contrato = Math.round(e.horas_semana * 60 * (diasEntre(p.d, p.h) / 7));
-      }
-      return { p: p, curso: curso, trab: trab, prev: prev, dias: dias, contrato: contrato };
+      return { p: p, curso: curso, trab: trab, prev: prev, dias: dias, contrato: contratoMin(e, p.d, p.h) };
     });
     var fila = function (lbl, fn) { return '<tr><td>' + lbl + '</td>' + cols.map(fn).join('') + '</tr>'; };
     var h = '<div class="tbl"><table><thead><tr><th></th>' + cols.map(function (c) {
@@ -806,6 +922,7 @@
       ]);
       if (selEmp !== e.id) return;
       pintarResumen(e, res[3], res[1], res[4][0]);
+      dh.aus = res[1]; dh.fin = null; loadHist(e).catch(fail);
       var jornadas = new Map(res[3].map(function (j) { return [j.fecha, j]; }));
       $('d-fich').innerHTML = res[0].map(function (f) {
         var j = jornadas.get(f.fecha);
