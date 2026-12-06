@@ -168,7 +168,7 @@
   function esqueleto() {
     $('t-informes').innerHTML =
       '<div class="row between"><div><h1 class="f">Informes de caja</h1><div class="muted" id="in-per"></div></div>' +
-      '<div class="pills"><button class="pill" data-iv="afluencia" type="button">Afluencia</button><button class="pill" data-iv="productos" type="button">Productos</button><button class="pill" data-iv="pagos" type="button">Pagos</button><button class="pill" data-iv="personal" type="button">Ventas y horas</button></div></div>' +
+      '<div class="pills"><button class="pill" data-iv="afluencia" type="button">Afluencia</button><button class="pill" data-iv="productos" type="button">Productos</button><button class="pill" data-iv="pagos" type="button">Pagos</button><button class="pill" data-iv="esperas" type="button">Tiempos de espera</button><button class="pill" data-iv="personal" type="button">Ventas y horas</button></div></div>' +
       '<div class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:12px">' +
       '<div class="row"><select id="in-p"><option value="hoy">Hoy</option><option value="ayer">Ayer</option><option value="semana">Esta semana</option><option value="7">Últimos 7 días</option><option value="mes" selected>Este mes</option><option value="mesant">Mes anterior</option><option value="30">Últimos 30 días</option><option value="anio">Este año</option><option value="otro">Elegir fechas…</option></select>' +
       '<span id="in-f" class="row hidden"><input type="date" id="in-d"> – <input type="date" id="in-h"><button class="btn s" id="in-ok" type="button">Ver</button></span>' +
@@ -266,7 +266,7 @@
       $('in-body').innerHTML = errorInforme ? '<div class="card msg err">' + esc(errorInforme) + '</div>' : '<div class="card muted">Cargando…</div>';
       return;
     }
-    if (st.vista === 'afluencia') vAfluencia(); else if (st.vista === 'productos') vProductos(); else vPagos();
+    if (st.vista === 'afluencia') vAfluencia(); else if (st.vista === 'productos') vProductos(); else if (st.vista === 'esperas') vEsperas(); else vPagos();
     segTabs();
     each('#in-body [data-md]', function (b) { b.addEventListener('click', function () { st.medida = b.dataset.md; pintar(); }); });
   }
@@ -464,6 +464,7 @@
     var leyenda = '<div class="lg">' + mets.map(function (m) { return '<span><i style="background:' + COL[m] + '"></i>' + MET[m] + '</span>'; }).join('') + '</div>';
     $('in-body').innerHTML = kpis() +
       '<div class="kpis">' + (vacioP ? '' : R.pagos.map(function (p) { return '<div class="card kpi"><div class="muted"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:' + COL[p.metodo] + '"></i>' + (MET[p.metodo] || p.metodo) + '</div><div class="n">' + eur(p.importe_cent) + '</div><div class="dl eq">' + pct(p.importe_cent / tot) + ' · ' + num(p.veces) + ' pagos</div></div>'; }).join('')) + '</div>' +
+      (R.devoluciones && R.devoluciones.veces ? '<div class="card msg">Devoluciones: <b>' + num(R.devoluciones.veces) + '</b> tickets · <b>−' + eur(R.devoluciones.importe_cent) + '</b>. Ya están restadas de «Ventas»; los importes por forma de pago son lo cobrado antes de devolver.</div>' : '') +
       tarjeta('g-pdia', st.desde === st.hasta ? 'Pagos por hora' : 'Pagos por día', 'Importe cobrado por forma de pago') +
       (st.desde === st.hasta ? '' : tarjeta('g-phora', 'Pagos por hora', 'Total del periodo, según la hora del pedido'));
     var porDia = st.desde !== st.hasta;
@@ -481,6 +482,80 @@
     }
     if (porDia) { serie($('g-pdia'), 'dia', R.pagos_dia, fCorto, fD); serie($('g-phora'), 'hora', R.pagos_hora, function (h) { return h + 'h'; }, function (h) { return h + ':00–' + (+h + 1) + ':00'; }); }
     else serie($('g-pdia'), 'hora', R.pagos_hora, function (h) { return h + 'h'; }, function (h) { return h + ':00–' + (+h + 1) + ':00'; });
+  }
+
+  // ---------- tiempos de espera ----------
+  // Por pedido: el reloj empieza con el primer ticket enviado a cocina/barra.
+  // Dos tramos: abrir la mesa → primer ticket, y primer ticket → cobrar. Mediana = el tiempo «normal».
+  var POST = { hasta_envio: 'Abrir mesa → primer ticket', envio_pago: 'Primer ticket → cobrar' };
+  var COLP = { hasta_envio: '#E0A526', envio_pago: '#3F6B34' };
+  function mins(v) { return v == null ? '—' : num(v, 1) + ' min'; }
+  function vEsperas() {
+    var el = $('in-body');
+    if (!R.esperas) {
+      el.innerHTML = '<div class="card msg">Los tiempos de espera aparecen en cuanto la base de datos tenga la actualización de la caja (caja_13).</div>';
+      return;
+    }
+    var k = R.kpi, p = Rprev.kpi || {};
+    var bonos = R.esperas.reduce(function (a, e) { return a + Number(e.pedidos); }, 0);
+    var dEsp = function (a, b) {
+      if (a == null || b == null) return '<div class="dl eq">sin datos para comparar</div>';
+      var d = a - b, cls = Math.abs(d) < 0.5 ? 'eq' : d < 0 ? 'up' : 'down';
+      return '<div class="dl ' + cls + '">' + (d > 0 ? '▲ +' : d < 0 ? '▼ −' : '') + num(Math.abs(d), 1) + ' min vs periodo anterior</div>';
+    };
+    var medidos = (R.esperas.filter(function (e) { return e.tramo === 'envio_pago'; })[0] || {}).pedidos || 0;
+    var cards = [['Abrir mesa → primer ticket', mins(k.min_hasta_envio), dEsp(k.min_hasta_envio, p.min_hasta_envio)],
+      ['Primer ticket → cobrar', mins(k.min_envio_pago), dEsp(k.min_envio_pago, p.min_envio_pago)],
+      ['Pedidos medidos', num(medidos), '<div class="dl eq">con ticket a cocina/barra</div>']];
+    el.innerHTML = '<div class="kpis">' + cards.map(function (x) { return '<div class="card kpi"><div class="muted">' + x[0] + '</div><div class="n">' + x[1] + '</div>' + x[2] + '</div>'; }).join('') + '</div>' +
+      tarjeta('g-esp', 'Tiempos por pedido', 'Mediana, y el 10 % más lento (p90)') +
+      tarjeta('g-esph', 'Espera por hora', 'Mediana por hora del primer ticket · ¿cuándo se tarda más?') +
+      (st.desde === st.hasta ? '' : tarjeta('g-espd', 'Espera por día', 'Mediana por día'));
+    var posts = R.esperas.map(function (e) { return e.tramo; });
+    var g = $('g-esp');
+    if (!bonos) { g.innerHTML = '<div class="empty">Aún no hay tiempos en este periodo.</div>'; }
+    else if (st.tabla['g-esp']) g.innerHTML = tabla([{ n: 'Tramo' }, { n: 'Pedidos', num: 1 }, { n: 'Mediana', num: 1 }, { n: 'Media', num: 1 }, { n: 'p90', num: 1 }, { n: 'Máx.', num: 1 }],
+      R.esperas.map(function (e) { return [esc(POST[e.tramo] || e.tramo), num(e.pedidos), mins(e.mediana_min), mins(e.media_min), mins(e.p90_min), mins(e.max_min)]; }));
+    else {
+      var mx = Math.max.apply(null, R.esperas.map(function (e) { return Number(e.p90_min) || 0; })) || 1;
+      g.innerHTML = '<div class="bar-h">' + R.esperas.map(function (e, i) {
+        return '<div>' + esc(POST[e.tramo] || e.tramo) + '</div><div class="tr" data-t="' + i + '" style="position:relative"><div class="fl" style="width:' + (e.mediana_min / mx * 100) + '%;background:' + (COLP[e.tramo] || COL.uno) + '"></div>' +
+          '<div style="position:absolute;top:-2px;bottom:-2px;width:2px;background:#394A32;left:calc(' + (e.p90_min / mx * 100) + '% - 1px)"></div></div>' +
+          '<div class="num"><b>' + mins(e.mediana_min) + '</b> <span class="muted">p90 ' + mins(e.p90_min) + '</span></div>';
+      }).join('') + '</div><p class="muted" style="margin:8px 0 0">Barra = mediana · raya = p90 (9 de cada 10 pedidos van más rápido).</p>';
+      bindTips(g, R.esperas.map(function (e) { return '<b>' + esc(POST[e.tramo] || e.tramo) + '</b><br>' + num(e.pedidos) + ' pedidos<br>Mediana ' + mins(e.mediana_min) + ' · media ' + mins(e.media_min) + '<br>p90 ' + mins(e.p90_min) + ' · máx. ' + mins(e.max_min); }));
+    }
+    var series = posts.map(function (x) { return { name: POST[x] || x, color: COLP[x] || COL.uno }; });
+    var leyenda = '<div class="lg">' + series.map(function (x) { return '<span><i style="background:' + x.color + '"></i>' + esc(x.name) + '</span>'; }).join('') + '</div>';
+    function porGrupo(id, filas, key, lab, tipLab) {
+      var el2 = $(id); if (!el2) return;
+      if (!bonos) { el2.innerHTML = '<div class="empty">Sin tiempos en este periodo.</div>'; return; }
+      var m = {}; filas.forEach(function (r) { (m[r[key]] = m[r[key]] || {})[r.tramo] = r; });
+      var ks = Object.keys(m).sort(function (a, b) { return key === 'hora' ? a - b : a < b ? -1 : 1; });
+      if (st.tabla[id]) {
+        el2.innerHTML = tabla([{ n: key === 'hora' ? 'Hora' : 'Día' }].concat(posts.map(function (x) { return { n: POST[x] || x, num: 1 }; })),
+          ks.map(function (kk) { return [tipLab(kk)].concat(posts.map(function (x) { var r = m[kk][x]; return r ? mins(r.mediana_min) + ' <span class="muted">(' + num(r.pedidos) + ')</span>' : '—'; })); }));
+        return;
+      }
+      // barras agrupadas: una barra por tramo en cada hora/día
+      var W = Math.max(280, el2.clientWidth || 600), H = 220, L = 52, Rr = 8, T = 18, B = 26;
+      var max = 0; ks.forEach(function (kk) { posts.forEach(function (x) { var r = m[kk][x]; if (r) max = Math.max(max, Number(r.mediana_min)); }); });
+      var sc = nice(max), pw = W - L - Rr, ph = H - T - B, slot = pw / Math.max(ks.length, 1), gw = Math.min(slot * 0.8, 22 * posts.length), bw = gw / Math.max(posts.length, 1);
+      var s2 = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="Espera">';
+      for (var v = 0; v <= sc.max + 1e-9; v += sc.step) { var y = T + ph - v / sc.max * ph; s2 += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y + '" y2="' + y + '" stroke="' + (v === 0 ? '#C9C7BB' : COL.grid) + '"/><text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + num(v) + ' min</text>'; }
+      var tips = [];
+      ks.forEach(function (kk, i) {
+        var x0 = L + i * slot + (slot - gw) / 2;
+        posts.forEach(function (x, j) { var r = m[kk][x]; if (!r) return; var h = r.mediana_min / sc.max * ph; s2 += '<path d="' + roundTop(x0 + j * bw + 1, T + ph - h, bw - 2, h, 3) + '" fill="' + (COLP[x] || COL.uno) + '"/>'; });
+        s2 += '<text x="' + (L + i * slot + slot / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(lab(kk)) + '</text>';
+        tips.push('<b>' + tipLab(kk) + '</b><br>' + posts.map(function (x) { var r = m[kk][x]; return esc(POST[x] || x) + ': ' + (r ? mins(r.mediana_min) + ' (' + num(r.pedidos) + ' pedidos)' : '—'); }).join('<br>'));
+        s2 += '<rect class="hit" data-t="' + i + '" x="' + (L + i * slot) + '" y="' + T + '" width="' + slot + '" height="' + ph + '"/>';
+      });
+      el2.innerHTML = leyenda + '<div class="ch">' + s2 + '</svg></div>';
+      bindTips(el2, tips);
+    }
+    porGrupo('g-esph', R.esperas_hora, 'hora', function (h) { return h + 'h'; }, function (h) { return h + ':00–' + (+h + 1) + ':00'; });
+    porGrupo('g-espd', R.esperas_dia, 'dia', fCorto, fD);
   }
 
   function descarga(nombre, rows) {
