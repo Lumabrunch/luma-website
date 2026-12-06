@@ -485,10 +485,10 @@
   }
 
   // ---------- tiempos de espera ----------
-  // Por ticket de cocina/barra: desde que se envía hasta que el personal pulsa «Servido» en la caja.
-  // Bebida = BAR, SMOOTHIES, CAFE · Comida = COCINA. Mediana = el tiempo «normal» (la mitad espera menos).
-  var POST = { COCINA: 'Cocina (comida)', BAR: 'Bar (bebida)', SMOOTHIES: 'Smoothies (bebida)', CAFE: 'Café (bebida)' };
-  var COLP = { COCINA: '#815437', BAR: '#3F6B34', SMOOTHIES: '#77815A', CAFE: '#E0A526' };
+  // Por pedido: el reloj empieza con el primer ticket enviado a cocina/barra.
+  // Dos tramos: abrir la mesa → primer ticket, y primer ticket → cobrar. Mediana = el tiempo «normal».
+  var POST = { hasta_envio: 'Abrir mesa → primer ticket', envio_pago: 'Primer ticket → cobrar' };
+  var COLP = { hasta_envio: '#E0A526', envio_pago: '#3F6B34' };
   function mins(v) { return v == null ? '—' : num(v, 1) + ' min'; }
   function vEsperas() {
     var el = $('in-body');
@@ -497,46 +497,47 @@
       return;
     }
     var k = R.kpi, p = Rprev.kpi || {};
-    var bonos = R.esperas.reduce(function (a, e) { return a + Number(e.bonos); }, 0);
+    var bonos = R.esperas.reduce(function (a, e) { return a + Number(e.pedidos); }, 0);
     var dEsp = function (a, b) {
       if (a == null || b == null) return '<div class="dl eq">sin datos para comparar</div>';
       var d = a - b, cls = Math.abs(d) < 0.5 ? 'eq' : d < 0 ? 'up' : 'down';
       return '<div class="dl ' + cls + '">' + (d > 0 ? '▲ +' : d < 0 ? '▼ −' : '') + num(Math.abs(d), 1) + ' min vs periodo anterior</div>';
     };
-    var cards = [['Bebida · mediana', mins(k.espera_bebida_min), dEsp(k.espera_bebida_min, p.espera_bebida_min)],
-      ['Comida · mediana', mins(k.espera_comida_min), dEsp(k.espera_comida_min, p.espera_comida_min)],
-      ['Tickets medidos', num(bonos), '<div class="dl eq">con «Servido» pulsado</div>']];
+    var medidos = (R.esperas.filter(function (e) { return e.tramo === 'envio_pago'; })[0] || {}).pedidos || 0;
+    var cards = [['Abrir mesa → primer ticket', mins(k.min_hasta_envio), dEsp(k.min_hasta_envio, p.min_hasta_envio)],
+      ['Primer ticket → cobrar', mins(k.min_envio_pago), dEsp(k.min_envio_pago, p.min_envio_pago)],
+      ['Pedidos medidos', num(medidos), '<div class="dl eq">con ticket a cocina/barra</div>']];
     el.innerHTML = '<div class="kpis">' + cards.map(function (x) { return '<div class="card kpi"><div class="muted">' + x[0] + '</div><div class="n">' + x[1] + '</div>' + x[2] + '</div>'; }).join('') + '</div>' +
-      tarjeta('g-esp', 'Espera por puesto', 'Desde el envío del ticket hasta «Servido» · mediana, y el 10 % más lento (p90)') +
-      tarjeta('g-esph', 'Espera por hora', 'Mediana por hora de envío · ¿cuándo se tarda más?') +
+      tarjeta('g-esp', 'Tiempos por pedido', 'Mediana, y el 10 % más lento (p90)') +
+      tarjeta('g-esph', 'Espera por hora', 'Mediana por hora del primer ticket · ¿cuándo se tarda más?') +
       (st.desde === st.hasta ? '' : tarjeta('g-espd', 'Espera por día', 'Mediana por día'));
-    var posts = R.esperas.map(function (e) { return e.post; });
+    var posts = R.esperas.map(function (e) { return e.tramo; });
     var g = $('g-esp');
-    if (!bonos) { g.innerHTML = '<div class="empty">Aún no hay tiempos. En la caja, pulsa «Servido» en cada ticket cuando la bebida o la comida llega a la mesa.</div>'; }
-    else if (st.tabla['g-esp']) g.innerHTML = tabla([{ n: 'Puesto' }, { n: 'Tickets', num: 1 }, { n: 'Mediana', num: 1 }, { n: 'Media', num: 1 }, { n: 'p90', num: 1 }, { n: 'Máx.', num: 1 }],
-      R.esperas.map(function (e) { return [esc(POST[e.post] || e.post), num(e.bonos), mins(e.mediana_min), mins(e.media_min), mins(e.p90_min), mins(e.max_min)]; }));
+    if (!bonos) { g.innerHTML = '<div class="empty">Aún no hay tiempos en este periodo.</div>'; }
+    else if (st.tabla['g-esp']) g.innerHTML = tabla([{ n: 'Tramo' }, { n: 'Pedidos', num: 1 }, { n: 'Mediana', num: 1 }, { n: 'Media', num: 1 }, { n: 'p90', num: 1 }, { n: 'Máx.', num: 1 }],
+      R.esperas.map(function (e) { return [esc(POST[e.tramo] || e.tramo), num(e.pedidos), mins(e.mediana_min), mins(e.media_min), mins(e.p90_min), mins(e.max_min)]; }));
     else {
       var mx = Math.max.apply(null, R.esperas.map(function (e) { return Number(e.p90_min) || 0; })) || 1;
       g.innerHTML = '<div class="bar-h">' + R.esperas.map(function (e, i) {
-        return '<div>' + esc(POST[e.post] || e.post) + '</div><div class="tr" data-t="' + i + '" style="position:relative"><div class="fl" style="width:' + (e.mediana_min / mx * 100) + '%;background:' + (COLP[e.post] || COL.uno) + '"></div>' +
+        return '<div>' + esc(POST[e.tramo] || e.tramo) + '</div><div class="tr" data-t="' + i + '" style="position:relative"><div class="fl" style="width:' + (e.mediana_min / mx * 100) + '%;background:' + (COLP[e.tramo] || COL.uno) + '"></div>' +
           '<div style="position:absolute;top:-2px;bottom:-2px;width:2px;background:#394A32;left:calc(' + (e.p90_min / mx * 100) + '% - 1px)"></div></div>' +
           '<div class="num"><b>' + mins(e.mediana_min) + '</b> <span class="muted">p90 ' + mins(e.p90_min) + '</span></div>';
-      }).join('') + '</div><p class="muted" style="margin:8px 0 0">Barra = mediana · raya = p90 (9 de cada 10 tickets salen antes).</p>';
-      bindTips(g, R.esperas.map(function (e) { return '<b>' + esc(POST[e.post] || e.post) + '</b><br>' + num(e.bonos) + ' tickets<br>Mediana ' + mins(e.mediana_min) + ' · media ' + mins(e.media_min) + '<br>p90 ' + mins(e.p90_min) + ' · máx. ' + mins(e.max_min); }));
+      }).join('') + '</div><p class="muted" style="margin:8px 0 0">Barra = mediana · raya = p90 (9 de cada 10 pedidos van más rápido).</p>';
+      bindTips(g, R.esperas.map(function (e) { return '<b>' + esc(POST[e.tramo] || e.tramo) + '</b><br>' + num(e.pedidos) + ' pedidos<br>Mediana ' + mins(e.mediana_min) + ' · media ' + mins(e.media_min) + '<br>p90 ' + mins(e.p90_min) + ' · máx. ' + mins(e.max_min); }));
     }
     var series = posts.map(function (x) { return { name: POST[x] || x, color: COLP[x] || COL.uno }; });
     var leyenda = '<div class="lg">' + series.map(function (x) { return '<span><i style="background:' + x.color + '"></i>' + esc(x.name) + '</span>'; }).join('') + '</div>';
     function porGrupo(id, filas, key, lab, tipLab) {
       var el2 = $(id); if (!el2) return;
       if (!bonos) { el2.innerHTML = '<div class="empty">Sin tiempos en este periodo.</div>'; return; }
-      var m = {}; filas.forEach(function (r) { (m[r[key]] = m[r[key]] || {})[r.post] = r; });
+      var m = {}; filas.forEach(function (r) { (m[r[key]] = m[r[key]] || {})[r.tramo] = r; });
       var ks = Object.keys(m).sort(function (a, b) { return key === 'hora' ? a - b : a < b ? -1 : 1; });
       if (st.tabla[id]) {
         el2.innerHTML = tabla([{ n: key === 'hora' ? 'Hora' : 'Día' }].concat(posts.map(function (x) { return { n: POST[x] || x, num: 1 }; })),
-          ks.map(function (kk) { return [tipLab(kk)].concat(posts.map(function (x) { var r = m[kk][x]; return r ? mins(r.mediana_min) + ' <span class="muted">(' + num(r.bonos) + ')</span>' : '—'; })); }));
+          ks.map(function (kk) { return [tipLab(kk)].concat(posts.map(function (x) { var r = m[kk][x]; return r ? mins(r.mediana_min) + ' <span class="muted">(' + num(r.pedidos) + ')</span>' : '—'; })); }));
         return;
       }
-      // barras agrupadas: una barra por puesto en cada hora/día
+      // barras agrupadas: una barra por tramo en cada hora/día
       var W = Math.max(280, el2.clientWidth || 600), H = 220, L = 52, Rr = 8, T = 18, B = 26;
       var max = 0; ks.forEach(function (kk) { posts.forEach(function (x) { var r = m[kk][x]; if (r) max = Math.max(max, Number(r.mediana_min)); }); });
       var sc = nice(max), pw = W - L - Rr, ph = H - T - B, slot = pw / Math.max(ks.length, 1), gw = Math.min(slot * 0.8, 22 * posts.length), bw = gw / Math.max(posts.length, 1);
@@ -547,7 +548,7 @@
         var x0 = L + i * slot + (slot - gw) / 2;
         posts.forEach(function (x, j) { var r = m[kk][x]; if (!r) return; var h = r.mediana_min / sc.max * ph; s2 += '<path d="' + roundTop(x0 + j * bw + 1, T + ph - h, bw - 2, h, 3) + '" fill="' + (COLP[x] || COL.uno) + '"/>'; });
         s2 += '<text x="' + (L + i * slot + slot / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(lab(kk)) + '</text>';
-        tips.push('<b>' + tipLab(kk) + '</b><br>' + posts.map(function (x) { var r = m[kk][x]; return esc(POST[x] || x) + ': ' + (r ? mins(r.mediana_min) + ' (' + num(r.bonos) + ' tickets)' : '—'); }).join('<br>'));
+        tips.push('<b>' + tipLab(kk) + '</b><br>' + posts.map(function (x) { var r = m[kk][x]; return esc(POST[x] || x) + ': ' + (r ? mins(r.mediana_min) + ' (' + num(r.pedidos) + ' pedidos)' : '—'); }).join('<br>'));
         s2 += '<rect class="hit" data-t="' + i + '" x="' + (L + i * slot) + '" y="' + T + '" width="' + slot + '" height="' + ph + '"/>';
       });
       el2.innerHTML = leyenda + '<div class="ch">' + s2 + '</svg></div>';
