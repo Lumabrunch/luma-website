@@ -25,6 +25,7 @@
   document.head.appendChild(css);
 
   var D = { cats: [], prods: [], grupos: [], opts: [], links: [], prns: [], excl: [] };
+  var AJ = {};
   var by = {};
   var st = { vista: 'productos', cat: null, buscar: '', ver: 'venta', grupo: null };
 
@@ -62,8 +63,10 @@
       q(sb.from('caja_opciones').select('*').order('orden')),
       q(sb.from('caja_producto_grupos').select('*').order('orden')),
       q(sb.from('caja_impresoras').select('id,codigo,nombre,activa,orden').order('orden')),
-      q(sb.from('caja_producto_opcion_excluida').select('*'))
+      q(sb.from('caja_producto_opcion_excluida').select('*')),
+      q(sb.from('caja_ajustes').select('clave,valor').in('clave', ['cursos']))
     ]);
+    AJ = {}; r[7].forEach(function (a) { AJ[a.clave] = a.valor; });
     D = { cats: r[0], prods: r[1], grupos: r[2], opts: r[3], links: r[4], prns: r[5], excl: r[6] };
     by = { cat: idx(D.cats), prod: idx(D.prods), grupo: idx(D.grupos), prn: idx(D.prns) };
   }
@@ -76,14 +79,16 @@
       '<div class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:12px">' +
       '<div class="row"><input id="ca-q" type="search" placeholder="Buscar producto u opción…" style="flex:1 1 240px">' +
       '<select id="ca-ver"><option value="venta">Solo en venta</option><option value="no">Solo no disponibles</option><option value="todo">Todo (también archivados)</option></select>' +
-      '<button class="btn s" id="ca-new" type="button">+ Nuevo</button></div>' +
+      '<button class="btn o s" id="ca-newcat" type="button">+ Nueva categoría</button><button class="btn s" id="ca-new" type="button">+ Nuevo</button></div>' +
       '<div class="pills cat-pills" id="ca-cats"></div></div>' +
       '<div id="ca-body" style="margin-top:16px;display:flex;flex-direction:column;gap:16px"></div>' +
+      '<div class="card" id="ca-ajustes" style="margin-top:16px"></div>' +
       '<p class="muted">Los productos nunca se borran: si algo deja de venderse, ponlo en «No disponible» y actívalo de nuevo cuando vuelva. Los cambios se guardan al momento y quedan en el historial. Los tickets ya cobrados no cambian: cada ticket guarda su propio nombre, precio e IVA. La caja nueva recoge la carta cuando esté en marcha; hasta entonces Tiller sigue igual.</p>';
     each('#t-carta [data-v]', function (b) { b.addEventListener('click', function () { st.vista = b.dataset.v; pintar(); }); });
     $('ca-q').addEventListener('input', function () { st.buscar = this.value; pintar(); });
     $('ca-ver').addEventListener('change', function () { st.ver = this.value; st.cat = null; pintar(); });
     $('ca-new').addEventListener('click', function () { st.vista === 'productos' ? dlgProducto(null) : dlgGrupo(null); });
+    $('ca-newcat').addEventListener('click', function () { dlgCategoria(null); });
   }
 
   function catVisible(c) { return st.ver === 'todo' || !c.archivada; }
@@ -100,6 +105,8 @@
   function pintar() {
     each('#t-carta [data-v]', function (b) { b.classList.toggle('on', b.dataset.v === st.vista); });
     $('ca-new').textContent = st.vista === 'productos' ? '+ Nuevo producto' : '+ Nuevo grupo de opciones';
+    $('ca-newcat').classList.toggle('hidden', st.vista !== 'productos');
+    pintarAjustes();
     var act = D.prods.filter(function (p) { var c = by.cat[p.categoria_id] || {}; return p.activo && c.activa && !c.archivada; }).length;
     $('ca-res').textContent = D.cats.filter(function (c) { return c.activa && !c.archivada; }).length + ' categorías activas · ' + act + ' productos activos (' + D.prods.length + ' en total) · ' + D.opts.length + ' opciones';
     if (st.vista === 'productos') pintarProductos(); else pintarOpciones();
@@ -111,7 +118,7 @@
     var n = {}; visibles.forEach(function (p) { n[p.categoria_id] = (n[p.categoria_id] || 0) + 1; });
     $('ca-cats').classList.remove('hidden');
     $('ca-cats').innerHTML = '<button class="pill' + (st.cat ? '' : ' on') + '" data-c="" type="button">Todas<small>' + visibles.length + '</small></button>' +
-      cats.filter(function (c) { return n[c.id] || st.cat === c.id; }).map(function (c) {
+      cats.filter(function (c) { return n[c.id] || st.cat === c.id || (!st.buscar && st.ver !== 'no'); }).map(function (c) {
         var tag = c.archivada ? ' · archivada' : !c.activa ? ' · inactiva' : c.temporada ? ' · temporada' : '';
         return '<button class="pill' + (st.cat === c.id ? ' on' : '') + '" data-c="' + c.id + '" type="button">' + esc(c.nombre_es) + '<small>' + (n[c.id] || 0) + tag + '</small></button>';
       }).join('');
@@ -120,12 +127,12 @@
     var lista = st.cat ? cats.filter(function (c) { return c.id === st.cat; }) : cats;
     var html = lista.map(function (c) {
       var ps = visibles.filter(function (p) { return p.categoria_id === c.id; });
-      if (!ps.length && (st.buscar || !st.cat)) return '';
+      if (!ps.length && (st.buscar || st.ver === 'no')) return '';
       var estado = c.archivada ? '<span class="tag off">Archivada</span>' : !c.activa ? '<span class="tag off">Inactiva</span>' : c.temporada ? '<span class="tag warn">Temporada</span>' : '<span class="tag ok">Activa</span>';
       var prn = [c.impresora1_id, c.impresora2_id].filter(Boolean).map(function (i) { return '<span class="prn">' + esc((by.prn[i] || {}).nombre || '?') + '</span>'; }).join('') || '<span class="muted">sin puesto</span>';
       return '<div class="card tbl"><div class="row between" style="margin-bottom:8px"><div><h2 class="f" style="margin:0">' + esc(c.nombre_es) + ' ' + estado + '</h2>' +
         '<div class="sub">IVA ' + ivaTxt(c.iva) + ' · imprime en ' + prn + '</div></div>' +
-        '<button class="btn o s" data-ec="' + c.id + '" type="button">Editar categoría</button></div>' +
+        '<div class="row"><button class="btn o s" data-ec="' + c.id + '" type="button">Editar categoría</button><button class="btn s" data-np="' + c.id + '" type="button">+ Producto</button></div></div>' +
         '<table><thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">IVA</th><th>Imprime en</th><th>Opciones</th><th>Estado</th></tr></thead><tbody>' +
         (ps.map(function (p) {
           var gs = D.links.filter(function (l) { return l.producto_id === p.id; });
@@ -135,7 +142,7 @@
           return '<tr class="click' + (p.activo ? '' : ' off') + '" data-p="' + p.id + '"><td><b>' + esc(p.nombre_es) + '</b>' + sub + '</td><td class="num">' + (p.precio_variable ? 'Variable' : eur(p.precio_cent)) +
             '</td><td class="num">' + ivaTxt(p.iva) + '</td><td>' + prnTags(p) + '</td><td>' + opTxt +
             '</td><td><button class="sw' + (p.activo ? ' on' : '') + '" data-sw="' + p.id + '" type="button" title="Cambiar">' + (p.activo ? 'En venta' : 'No disponible') + '</button></td></tr>';
-        }).join('') || '<tr><td colspan="6" class="muted">Sin productos.</td></tr>') + '</tbody></table></div>';
+        }).join('') || '<tr><td colspan="6" class="muted">Todavía no hay productos en esta categoría.</td></tr>') + '</tbody></table></div>';
     }).join('');
     $('ca-body').innerHTML = html || '<div class="card muted">Nada encontrado.</div>';
     each('#ca-body [data-p]', function (tr) { tr.addEventListener('click', function () { dlgProducto(by.prod[tr.dataset.p]); }); });
@@ -147,6 +154,7 @@
       });
     });
     each('#ca-body [data-ec]', function (b) { b.addEventListener('click', function () { dlgCategoria(by.cat[b.dataset.ec]); }); });
+    each('#ca-body [data-np]', function (b) { b.addEventListener('click', function () { st.cat = b.dataset.np; dlgProducto(null); }); });
   }
 
   function pintarOpciones() {
@@ -226,8 +234,12 @@
             var on = !D.excl.some(function (x) { return x.producto_id === p.id && x.opcion_id === o.id; });
             return '<label><input type="checkbox" data-ox="' + o.id + '"' + (on ? ' checked' : '') + '>' + esc(o.nombre) + (o.suplemento_cent ? ' <span class="sub">+' + eur(o.suplemento_cent) + '</span>' : '') + (o.activa ? '' : ' <span class="sub">(no disponible)</span>') + '</label>';
           }).join('');
-          return '<li><span><b>' + esc((by.grupo[l.grupo_id] || {}).nombre || '?') + '</b> <span class="sub">· ' + tipoTxt(l) + ' · ' + (l.apertura === 'auto' ? 'se abre solo' : 'con botón') + '</span></span>' +
-            '<button class="btn o s" data-rm="' + l.grupo_id + '" type="button">Quitar grupo</button>' +
+          var tsel = '<select data-lt="' + l.grupo_id + '">' + [['una', 'Elegir 1'], ['multiple', 'Varias'], ['max', 'Máx.']].map(function (x) { return '<option value="' + x[0] + '"' + (l.tipo === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+            (l.tipo === 'max' ? '<input data-lm="' + l.grupo_id + '" type="number" min="1" max="9" value="' + (l.max_n || 3) + '" style="width:64px">' : '') +
+            '<select data-la="' + l.grupo_id + '"><option value="auto"' + (l.apertura === 'auto' ? ' selected' : '') + '>Se abre solo</option><option value="boton"' + (l.apertura === 'auto' ? '' : ' selected') + '>Con botón</option></select>' +
+            '<label class="chk" style="font-weight:500"><input type="checkbox" data-lo="' + l.grupo_id + '"' + (l.obligatorio ? ' checked' : '') + '>Obligatorio</label>';
+          return '<li><span><b>' + esc((by.grupo[l.grupo_id] || {}).nombre || '?') + '</b></span>' +
+            '<span class="row" style="gap:6px">' + tsel + '<button class="btn o s" data-rm="' + l.grupo_id + '" type="button">Quitar grupo</button></span>' +
             '<div class="opt-l" style="flex-basis:100%">' + (cb || '<span class="muted">Este grupo no tiene opciones.</span>') + '</div></li>';
         }).join('') || '<li class="muted">Sin opciones.</li>';
         each('#x-gl [data-ox]', function (c) {
@@ -240,6 +252,16 @@
             c.disabled = false;
           });
         });
+        var guardaLink = async function (gid, cambio) {
+          var l = links.filter(function (x) { return x.grupo_id === gid; })[0]; if (!l) return;
+          try { await q(sb.from('caja_producto_grupos').update(cambio).eq('producto_id', p.id).eq('grupo_id', gid)); Object.assign(l, cambio); $('x-e').textContent = ''; }
+          catch (e) { $('x-e').textContent = e.message; }
+          pintaLinks();
+        };
+        each('#x-gl [data-lt]', function (c) { c.addEventListener('change', function () { guardaLink(c.dataset.lt, { tipo: c.value, max_n: c.value === 'max' ? 3 : null }); }); });
+        each('#x-gl [data-lm]', function (c) { c.addEventListener('change', function () { var n = Number(c.value); if (n >= 1 && n <= 9) guardaLink(c.dataset.lm, { max_n: n }); else { $('x-e').textContent = 'El máximo tiene que ser entre 1 y 9.'; } }); });
+        each('#x-gl [data-la]', function (c) { c.addEventListener('change', function () { guardaLink(c.dataset.la, { apertura: c.value }); }); });
+        each('#x-gl [data-lo]', function (c) { c.addEventListener('change', function () { guardaLink(c.dataset.lo, { obligatorio: c.checked }); }); });
         each('#x-gl [data-rm]', function (b) {
           b.addEventListener('click', async function () {
             try {
@@ -284,7 +306,9 @@
 
   // ---------- categoría ----------
   function dlgCategoria(c) {
-    dlg('<h2 class="f">Categoría · ' + esc(c.nombre_es) + '</h2>' +
+    var nueva = !c;
+    c = c || { nombre_es: '', iva: 10, orden: D.cats.reduce(function (m, k) { return Math.max(m, k.orden || 0); }, 0) + 1, activa: true, temporada: false, archivada: false };
+    dlg('<h2 class="f">' + (nueva ? 'Nueva categoría' : 'Categoría · ' + esc(c.nombre_es)) + '</h2>' +
       '<div class="form">' +
       '<label>Nombre<input id="x-es" value="' + esc(c.nombre_es) + '"></label>' +
       '<label>IVA de la categoría' + ivaSel('x-iva', c.iva) + '</label>' +
@@ -304,7 +328,22 @@
         impresora1_id: $('x-p1').value || null, impresora2_id: $('x-p2').value || null, orden: Number($('x-ord').value || 0),
         activa: $('x-act').checked && !$('x-arc').checked, temporada: $('x-tem').checked, archivada: $('x-arc').checked };
       if (row.impresora2_id && row.impresora2_id === row.impresora1_id) row.impresora2_id = null;
-      await q(sb.from('caja_categorias').update(row).eq('id', c.id));
+      if (D.cats.some(function (k) { return k.id !== c.id && norm(k.nombre_es) === norm(es); })) { $('x-e').textContent = 'Ya hay una categoría con ese nombre.'; return false; }
+      if (nueva) { var r = await q(sb.from('caja_categorias').insert(row).select('id')); st.cat = r[0].id; st.ver = st.ver === 'no' ? 'venta' : st.ver; }
+      else await q(sb.from('caja_categorias').update(row).eq('id', c.id));
+    });
+  }
+
+  // ---------- ajustes de la caja ----------
+  function pintarAjustes() {
+    var on = !!AJ.cursos;
+    $('ca-ajustes').innerHTML = '<div class="row between"><div><h2 class="f" style="margin:0">Servir por tiempos</h2>' +
+      '<div class="sub">Primero / segundo: en la caja se marca cada plato como 1º o 2º. Al pulsar «Enviar» sale el 1º (y la bebida); el 2º espera en la caja hasta pulsar «Marchar 2º». Para restaurantes; en Luma va apagado.</div></div>' +
+      '<button class="sw' + (on ? ' on' : '') + '" id="ca-cursos" type="button">' + (on ? 'Encendido' : 'Apagado') + '</button></div>';
+    $('ca-cursos').addEventListener('click', async function () {
+      var b = this; b.disabled = true;
+      try { await q(sb.from('caja_ajustes').upsert({ clave: 'cursos', valor: !on, actualizado_en: new Date().toISOString() })); AJ.cursos = !on; pintarAjustes(); }
+      catch (e) { b.disabled = false; A.fail(e); }
     });
   }
 
@@ -316,11 +355,30 @@
       '<label>Nombre<input id="x-n" value="' + esc(g.nombre) + '"></label>' +
       '<label>Orden<input id="x-ord" type="number" value="' + g.orden + '"></label>' +
       '<label class="chk"><input type="checkbox" id="x-act"' + (g.activo ? ' checked' : '') + '> Activo</label>' +
-      (usados.length ? '<p class="muted">Se usa en: ' + esc(usados.join(', ')) + '</p>' : '') + botones());
+      (usados.length ? '<p class="muted">Se usa en: ' + esc(usados.join(', ')) + '</p>' +
+        '<h3 class="f" style="margin:8px 0 4px">Cómo se elige (en todos estos productos)</h3>' +
+        '<div class="form"><label>Elección<select id="x-bt"><option value="">— no cambiar —</option><option value="una">Elegir 1</option><option value="multiple">Varias</option><option value="max">Máximo…</option></select></label>' +
+        '<label>Máximo<input id="x-bm" type="number" min="1" max="9" value="3"></label>' +
+        '<label>Ventana<select id="x-ba"><option value="">— no cambiar —</option><option value="auto">Se abre sola</option><option value="boton">Con botón</option></select></label>' +
+        '<label>Obligatorio<select id="x-bo"><option value="">— no cambiar —</option><option value="1">Sí, hay que elegir</option><option value="0">No</option></select></label></div>' +
+        '<p class="muted" style="margin:0">Cada producto también se puede ajustar por separado en su propia ficha.</p>' : '') + botones());
+    if (usados.length) wide();
     guardar(async function () {
       var n = $('x-n').value.trim(); if (!n) { $('x-e').textContent = 'Falta el nombre.'; return false; }
       var row = { nombre: n, orden: Number($('x-ord').value || 0), activo: $('x-act').checked };
       if (nuevo) await q(sb.from('caja_grupos_opciones').insert(row)); else await q(sb.from('caja_grupos_opciones').update(row).eq('id', g.id));
+      if (!nuevo && usados.length) {
+        var cambio = {};
+        if ($('x-bt').value) {
+          cambio.tipo = $('x-bt').value;
+          var mx = Number($('x-bm').value);
+          if (cambio.tipo === 'max' && !(mx >= 1 && mx <= 9)) { $('x-e').textContent = 'El máximo tiene que ser entre 1 y 9.'; return false; }
+          cambio.max_n = cambio.tipo === 'max' ? mx : null;
+        }
+        if ($('x-ba').value) cambio.apertura = $('x-ba').value;
+        if ($('x-bo').value) cambio.obligatorio = $('x-bo').value === '1';
+        if (Object.keys(cambio).length) await q(sb.from('caja_producto_grupos').update(cambio).eq('grupo_id', g.id));
+      }
     });
   }
   function dlgOpcion(o, grupoId) {
@@ -328,6 +386,7 @@
     dlg('<h2 class="f">' + (nuevo ? 'Nueva opción' : esc(o.nombre)) + ' <span class="sub">· ' + esc((by.grupo[o.grupo_id] || {}).nombre) + '</span></h2>' +
       '<div class="form">' +
       '<label>Nombre<input id="x-n" value="' + esc(o.nombre) + '"></label>' +
+      '<label>Grupo<select id="x-gr">' + D.grupos.map(function (g) { return '<option value="' + g.id + '"' + (g.id === o.grupo_id ? ' selected' : '') + '>' + esc(g.nombre) + (g.activo ? '' : ' (inactivo)') + '</option>'; }).join('') + '</select></label>' +
       '<label>Suplemento con IVA (€)<input id="x-pr" inputmode="decimal" value="' + (o.suplemento_cent / 100).toFixed(2).replace('.', ',') + '"></label>' +
       '<label>IVA' + ivaSel('x-iva', o.iva) + '</label>' +
       '<label>Coste (€, opcional)<input id="x-co" inputmode="decimal" value="' + (o.coste_cent != null ? (o.coste_cent / 100).toFixed(2).replace('.', ',') : '') + '"></label>' +
@@ -341,7 +400,7 @@
       if (!n) { $('x-e').textContent = 'Falta el nombre.'; return false; }
       if (pr == null) pr = 0;
       if (isNaN(pr) || isNaN(co)) { $('x-e').textContent = 'Escribe un importe válido (p. ej. 0,50).'; return false; }
-      var row = { grupo_id: o.grupo_id, nombre: n, suplemento_cent: pr, coste_cent: co, iva: Number($('x-iva').value),
+      var row = { grupo_id: $('x-gr').value || o.grupo_id, nombre: n, suplemento_cent: pr, coste_cent: co, iva: Number($('x-iva').value),
         impresora1_id: $('x-p1').value || null, impresora2_id: $('x-p2').value || null, orden: Number($('x-ord').value || 0), activa: $('x-act').checked };
       if (row.impresora2_id && row.impresora2_id === row.impresora1_id) row.impresora2_id = null;
       if (nuevo) await q(sb.from('caja_opciones').insert(row)); else await q(sb.from('caja_opciones').update(row).eq('id', o.id));
