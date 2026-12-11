@@ -129,6 +129,7 @@
   .cal .ley i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--ok)}
   .cal .ley i.tarde{background:var(--terracota)}
 </style>
+<script src="./compras.js"></script>
 </head>
 <body>
 
@@ -179,6 +180,7 @@
     <details data-grupo="Ajustes"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</summary>
       <button data-tab="tabletas">Tableta de fichar</button>
     </details>
+    <details><summary>Compras</summary><button data-tab="compras" type="button">Documentos de compra</button></details>
     <div class="bottom">
       <span id="who"></span>
       <button id="b-pass" type="button">Cambiar contraseña</button>
@@ -333,6 +335,51 @@
     <!-- CARTA (caja) -->
     <section id="t-carta" class="hidden"></section>
     <section id="t-sala" class="hidden"></section>
+    <section id="t-compras" class="hidden">
+      <div class="row between"><h1 class="f">Compras</h1>
+        <button id="compras-reload" type="button">Actualizar</button>
+      </div>
+      <p class="muted" id="compras-message" role="status"></p>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th scope="col">Documento</th><th scope="col">Estado</th><th scope="col">Compras identificadas</th><th scope="col">Registrado</th><th scope="col">Revisión</th></tr></thead>
+          <tbody id="compras-docs"></tbody>
+        </table>
+      </div>
+      <div id="compras-detail"></div>
+      <div class="row between">
+        <h2 class="f">Productos</h2>
+        <label>Buscar <input id="compras-product-search" type="search"></label>
+      </div>
+      <p class="muted" id="compras-product-message" role="status"></p>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Proveedor</th><th scope="col">Último precio pagado</th><th scope="col">Fecha</th><th scope="col">Precio anterior</th><th scope="col">Variación</th></tr></thead>
+          <tbody id="compras-products"></tbody>
+        </table>
+      </div>
+      <div id="compras-product-detail"></div>
+      <h2 class="f">Alias por revisar</h2>
+      <p class="muted" id="compras-alias-message" role="status"></p>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th scope="col">Descripción</th><th scope="col">Proveedor</th><th scope="col">Unidad</th><th scope="col">Líneas</th><th scope="col">Acción</th></tr></thead>
+          <tbody id="compras-aliases"></tbody>
+        </table>
+      </div>
+      <div id="compras-alias-detail"></div>
+      <div class="row between">
+        <h2 class="f">Precios mensuales</h2>
+        <label>Mes <input id="compras-month" type="month"></label>
+      </div>
+      <p class="muted" id="compras-month-message" role="status"></p>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio medio</th><th scope="col">Cantidad comparable</th><th scope="col">Coste neto</th><th scope="col">Líneas sin precio comparable</th></tr></thead>
+          <tbody id="compras-prices"></tbody>
+        </table>
+      </div>
+    </section>
     <section id="t-informes" class="hidden"></section>
     <section id="t-hq" class="hidden"><iframe id="hq-frame" title="LUMA HQ" loading="lazy"></iframe></section>
   </main>
@@ -430,6 +477,11 @@
   // ---------- vistas ----------
   function view(id) { ['v-login', 'v-pass', 'v-app'].forEach(function (v) { $(v).classList.toggle('hidden', v !== id); }); }
   function tab(t) {
+    if (t === 'compras') {
+      var compras = document.getElementById('compras-reload');
+      compras.onclick = function () { window.LumaCompras.open(sb); };
+      window.LumaCompras.open(sb);
+    }
     Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'), function (b) {
       var on = b.dataset.tab === t; b.classList.toggle('on', on);
       if (on) { var d = b.closest('details'); if (d) d.open = true; }
