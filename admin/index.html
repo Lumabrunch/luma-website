@@ -180,7 +180,7 @@
     <details data-grupo="Ajustes"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</summary>
       <button data-tab="tabletas">Tableta de fichar</button>
     </details>
-    <details><summary>Compras</summary><button data-tab="compras" type="button">Documentos de compra</button></details>
+    <details><summary>Compras</summary><button data-tab="compras" type="button">Lista de compras</button></details>
     <div class="bottom">
       <span id="who"></span>
       <button id="b-pass" type="button">Cambiar contraseña</button>
@@ -339,16 +339,8 @@
       <div class="row between"><h1 class="f">Compras</h1>
         <button id="compras-reload" type="button">Actualizar</button>
       </div>
-      <p class="muted" id="compras-message" role="status"></p>
-      <div class="card tbl">
-        <table>
-          <thead><tr><th scope="col">Documento</th><th scope="col">Estado</th><th scope="col">Compras identificadas</th><th scope="col">Registrado</th><th scope="col">Revisión</th></tr></thead>
-          <tbody id="compras-docs"></tbody>
-        </table>
-      </div>
-      <div id="compras-detail"></div>
       <div class="row between">
-        <h2 class="f">Productos</h2>
+        <h2 class="f">Lista de compras</h2>
         <label>Buscar <input id="compras-product-search" type="search"></label>
       </div>
       <p class="muted" id="compras-product-message" role="status"></p>
@@ -359,6 +351,17 @@
         </table>
       </div>
       <div id="compras-product-detail"></div>
+      <details class="card">
+        <summary>Documentos y revisión</summary>
+      <p class="muted" id="compras-message" role="status"></p>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th scope="col">Documento</th><th scope="col">Estado</th><th scope="col">Compras identificadas</th><th scope="col">Registrado</th><th scope="col">Revisión</th></tr></thead>
+          <tbody id="compras-docs"></tbody>
+        </table>
+      </div>
+      <div id="compras-detail"></div>
+      </details>
       <h2 class="f">Alias por revisar</h2>
       <p class="muted" id="compras-alias-message" role="status"></p>
       <div class="card tbl">

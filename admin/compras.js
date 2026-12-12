@@ -404,7 +404,7 @@
     var controls = element('div');
     controls.className = 'row';
     var range = element('select');
-    [['all', 'Todo'], ['30', 'Últimos 30 días'], ['3', 'Últimos 3 meses'],
+    [['all', 'Todo'], ['year', 'Este año'], ['previousYear', 'Año anterior'], ['30', 'Últimos 30 días'], ['3', 'Últimos 3 meses'],
       ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses'], ['custom', 'Personalizado']]
       .forEach(function (option) {
         var item = element('option', option[1]);
@@ -466,8 +466,15 @@
     range.onchange = function () {
       if (range.value !== 'custom') {
         var lastDay = madridDate();
-        since.value = range.value === 'all' ? '' : rangeStart(lastDay, range.value === '30' ? 0 : Number(range.value));
-        until.value = range.value === 'all' ? '' : lastDay;
+        var year = Number(lastDay.slice(0, 4));
+        if (range.value === 'year' || range.value === 'previousYear') {
+          var selectedYear = range.value === 'year' ? year : year - 1;
+          since.value = selectedYear + '-01-01';
+          until.value = selectedYear === year ? lastDay : selectedYear + '-12-31';
+        } else {
+          since.value = range.value === 'all' ? '' : rangeStart(lastDay, range.value === '30' ? 0 : Number(range.value));
+          until.value = range.value === 'all' ? '' : lastDay;
+        }
       }
       if (current === historyVersion) load();
     };
@@ -491,7 +498,18 @@
     });
     body.replaceChildren();
     message.textContent = results.length ? '' : 'No hay productos para mostrar.';
+    results.sort(function (a,b) {
+      return a.categorie.localeCompare(b.categorie,'es') || a.productnaam.localeCompare(b.productnaam,'es');
+    });
+    var category;
     results.forEach(function (product) {
+      if (category !== product.categorie) {
+        category = product.categorie;
+        var label = element('th', category);
+        label.colSpan = 7;
+        label.scope = 'row';
+        body.insertRow().append(label);
+      }
       var row = body.insertRow();
       var select = element('button', product.productnaam);
       select.type = 'button';
