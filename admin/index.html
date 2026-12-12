@@ -720,7 +720,7 @@
     if (per.modo === 'semana') return 'Semana ' + fmtD(per.desde) + ' – ' + fmtD(isoAdd(per.desde, 5));
     var d = new Date(per.desde + 'T12:00:00Z'); return 'Mes de ' + MESES_L[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
   }
-  async function loadSemana() {
+  async function loadSemana(empleadoDetalle) {
     try {
       if (!per.desde) setPeriodo('semana', hoyISO());
       $('sem-t').textContent = tituloPeriodo();
@@ -755,6 +755,8 @@
           '</td><td class="num"><b>' + h1(r.trab) + '</b></td><td class="num">' + hdif(dif) + '</td><td class="num">' + r.diasTrab + '</td><td>' + avisos.join(' ') + '</td></tr>';
       }).join('');
       Array.prototype.forEach.call($('sem-b').querySelectorAll('tr'), function (tr) { tr.addEventListener('click', function () { semDetalle(semRows[+tr.dataset.i]); }); });
+      var detalle = semRows.find(function (r) { return r.e.id === empleadoDetalle; });
+      if (detalle) semDetalle(detalle);
     } catch (e) { fail(e); }
   }
   function semDetalle(r) {
@@ -765,16 +767,25 @@
       var j = r.js.filter(function (x) { return x.fecha === f; })[0] || {};
       if (dow !== 0 || j.entrada) {
         var nota = [];
-        if (j.entrada && !j.salida && f < hoyISO()) nota.push('Sin salida');
+        var faltaSalida = j.entrada && !j.salida && f <= hoyISO();
+        if (faltaSalida) nota.push('Sin salida');
+        var accion = faltaSalida ? ' <button class="btn o s" type="button" data-registrar-salida="' +
+          esc(f) + '">Registrar salida</button>' : '';
         if (j.minutos_tarde > tol) nota.push(j.minutos_tarde + ' min tarde' + (j.retraso_justificado ? ' · Justificado' : ''));
         if (j.turno_inicio && !j.entrada && f <= hoyISO()) nota.push('Sin fichaje');
         r.aus.forEach(function (a) { if (a.desde <= f && (!a.hasta || a.hasta >= f)) nota.push(TIPO_AUS[a.tipo] || a.tipo); });
         html += '<tr><td>' + fmtD(f) + '</td><td>' + (j.turno_inicio ? hhmm(j.turno_inicio) + '–' + (hhmm(j.turno_fin) || 'fin') : '—') + '</td><td>' + hm(j.entrada) + '</td><td>' + hm(j.salida) +
-          '</td><td class="num">' + (j.minutos_trabajados != null ? h1(j.minutos_trabajados) : '—') + '</td><td>' + esc(nota.join(' · ')) + '</td></tr>';
+          '</td><td class="num">' + (j.minutos_trabajados != null ? h1(j.minutos_trabajados) : '—') + '</td><td>' + esc(nota.join(' · ')) + accion + '</td></tr>';
       }
       f = isoAdd(f, 1);
     }
     $('sem-det-b').innerHTML = html;
+    $('sem-det-b').querySelectorAll('[data-registrar-salida]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var jornada = r.js.find(function (j) { return j.fecha === b.dataset.registrarSalida; });
+        dlgSalida(r.e, jornada);
+      });
+    });
     $('sem-det').classList.remove('hidden');
     $('sem-det').scrollIntoView({ behavior: 'smooth' });
   }
@@ -1145,6 +1156,35 @@
     var madrid = new Date(guess.toLocaleString('en-US', { timeZone: TZ }));
     var utc = new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' }));
     return new Date(guess.getTime() - (madrid - utc)).toISOString();
+  }
+  function dlgSalida(empleado, jornada) {
+    dlg('<h2 class="f">Registrar salida · ' + esc(empleado.nombre_corto) + '</h2>' +
+      '<p>' + fmtD(jornada.fecha) + ' · Entrada ' + hm(jornada.entrada) + '</p>' +
+      '<form id="x-salida"><label>Hora de salida<input type="time" id="x-h" required></label>' +
+      '<label>Nota (opcional)<input id="x-m"></label>' +
+      '<div class="msg err" id="x-e" role="alert"></div><div class="row">' +
+      '<button class="btn" id="x-ok" type="submit">Guardar</button>' +
+      '<button class="btn o" id="x-no" type="button">Cancelar</button></div></form>');
+    $('x-h').focus();
+    $('x-salida').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var guardar = $('x-ok'), cancelar = $('x-no'), error = $('x-e');
+      if (guardar.disabled) return;
+      var hora = $('x-h').value, nota = $('x-m').value.trim();
+      guardar.disabled = cancelar.disabled = true;
+      error.textContent = '';
+      try {
+        await q(sb.rpc('admin_registrar_salida_omitida', {
+          p_empleado: empleado.id, p_fecha: jornada.fecha, p_hora: hora, p_nota: nota
+        }));
+      } catch (err) {
+        error.textContent = err.message;
+        guardar.disabled = cancelar.disabled = false;
+        return;
+      }
+      closeDlg();
+      await loadSemana(empleado.id);
+    });
   }
   function dlgFichaje(f) {
     var e = empById[selEmp];
