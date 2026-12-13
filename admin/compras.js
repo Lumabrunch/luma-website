@@ -487,6 +487,8 @@
     await load();
   }
 
+  var collapsedProductCategories = new Set();
+
   function renderProducts() {
     var body = document.getElementById('compras-products');
     var message = document.getElementById('compras-product-message');
@@ -502,15 +504,40 @@
       return a.categorie.localeCompare(b.categorie,'es') || a.productnaam.localeCompare(b.productnaam,'es');
     });
     var category;
+    var categoryRows;
+    var categoryExpanded;
     results.forEach(function (product) {
       if (category !== product.categorie) {
         category = product.categorie;
-        var label = element('th', category);
+        const categoryName = category;
+        const rows = [];
+        categoryRows = rows;
+        categoryExpanded = Boolean(search) || !collapsedProductCategories.has(categoryName);
+        var label = element('th');
         label.colSpan = 7;
-        label.scope = 'row';
+        var toggle = element('button');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-label', categoryName);
+        function setExpanded(expanded) {
+          toggle.setAttribute('aria-expanded', String(expanded));
+          toggle.textContent = (expanded ? '▾ ' : '▸ ') + categoryName;
+          rows.forEach(function (row) { row.hidden = !expanded; });
+        }
+        setExpanded(categoryExpanded);
+        toggle.onclick = function () {
+          var expanded = toggle.getAttribute('aria-expanded') !== 'true';
+          if (!search) {
+            if (expanded) collapsedProductCategories.delete(categoryName);
+            else collapsedProductCategories.add(categoryName);
+          }
+          setExpanded(expanded);
+        };
+        label.append(toggle);
         body.insertRow().append(label);
       }
       var row = body.insertRow();
+      categoryRows.push(row);
+      row.hidden = !categoryExpanded;
       var select = element('button', product.productnaam);
       select.type = 'button';
       select.onclick = function () { showHistory(product); };
