@@ -1,0 +1,46 @@
+/* AI-kantoor (3D) in LUMA HQ › #kantoor */
+.aik{--bos:#394A32;--creme:#F7F3E8;--papel:#FFFDF8;--zacht:#E7E9DA;--olijf:#77815A;--terra:#815437;--rood:#b8432f;--rand:#C9CCB8;--grijs:#6b705f;font-family:Figtree,system-ui,sans-serif;color:var(--bos)}
+.aik-tellers{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.aik-teller{display:inline-flex;gap:6px;align-items:center;height:30px;padding:0 12px;border-radius:15px;background:var(--zacht);color:var(--bos);font-weight:700;font-size:14px}
+.aik-teller.fout{background:#F6DCD9;color:var(--rood)}.aik-teller.wacht{background:#F3E4D6;color:var(--terra)}
+#kantoor3d{position:relative;width:100%;background:radial-gradient(ellipse at 50% 40%,#FFFDF8 0%,#EDE4D0 100%);border-radius:14px;overflow:hidden;touch-action:none}
+#kantoor3d canvas{display:block}
+.k3-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.k3-labels>div{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;zoom:var(--k3s,1)}
+.k3-kamer{display:flex;align-items:center;gap:7px;background:rgba(255,253,248,.94);color:#394A32;border-radius:14px;padding:5px 11px;font:700 11.5px/1 Figtree,sans-serif;letter-spacing:1.4px;box-shadow:0 2px 8px rgba(57,74,50,.18);pointer-events:auto;cursor:default}
+.k3-kamer i,.k3-sub i{width:8px;height:8px;border-radius:4px;display:inline-block}
+.k3-kamer b{color:#8a8d7d;font-weight:600;letter-spacing:0}
+.k3-sub{display:flex;align-items:center;gap:6px;background:#394A32;color:#fff;border-radius:12px;padding:4px 10px;font:600 11px/1 Figtree,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.k3-overleg{background:#394A32;color:#fff;border-radius:12px;padding:5px 11px;font:700 12px/1 Figtree,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.k3-pop{display:flex;flex-direction:column;align-items:center;gap:3px}
+.k3-pop .b{border-radius:11px;padding:3px 8px;font:800 12px/1 Figtree,sans-serif;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.k3-pop .b.fout{background:#d64545;width:22px;height:22px;padding:0;display:grid;place-items:center;font-size:14px}
+.k3-pop .b.wacht{background:#c98a3a}.k3-pop .b.zz{background:#8a8d7d}
+.k3-pop .naam{background:#815437;color:#fff;border-radius:10px;padding:4px 9px;font:700 12px/1 Figtree,sans-serif}
+.k3-rustig .k3-sub:not(.toon){display:none!important}
+.k3-rustig .k3-kamer{font-size:12px;padding:5px 10px;letter-spacing:1.2px;gap:6px;background:rgba(255,253,248,.9)}
+.k3-uit .k3-kamer,.k3-uit .k3-sub,.k3-uit .k3-overleg,.k3-uit .k3-pop .naam{display:none!important}
+.k3-knoppen{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.k3-knoppen button{height:34px;padding:0 12px;border-radius:17px;border:0;background:rgba(255,253,248,.95);color:#394A32;font-weight:700;font-size:13px;box-shadow:0 2px 8px rgba(57,74,50,.18);cursor:pointer}
+#aik-doek{display:block;margin:0 auto;image-rendering:pixelated;border-radius:10px;max-width:100%}
+.aik-legenda{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--grijs);justify-content:center;margin:10px 0 16px}
+.aik-legenda b{color:var(--bos)}
+.aik-onder{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:start}
+@media (max-width:900px){.aik-onder{grid-template-columns:1fr}}
+.aik-vak{border:1px solid var(--rand);border-radius:14px;background:var(--papel);padding:16px;display:flex;flex-direction:column;gap:10px}
+.aik-vak h2{font:700 20px/1.2 Fredoka,Figtree,sans-serif;margin:0}
+.aik-meta{color:var(--grijs);font-size:13px;margin:0}
+.aik-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.aik-st i{width:10px;height:10px;border-radius:5px;background:var(--olijf)}
+.aik-st.werkt i{background:#5c9a3c}.aik-st.fout i{background:var(--rood)}.aik-st.wacht i{background:var(--terra)}.aik-st.slaapt i{background:#b8bba8}
+.aik-runs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:14px}
+.aik-runs li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--zacht);padding-bottom:5px}
+.aik-runs a{color:var(--bos)}
+.aik-knop{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:20px;background:var(--bos);color:var(--creme);font-weight:700;text-decoration:none;width:max-content}
+.aik-team{display:flex;flex-wrap:wrap;gap:6px}
+.aik-team button{border:1px solid var(--rand);background:var(--papel);color:var(--bos);border-radius:16px;height:32px;padding:0 12px;font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.aik-team button[aria-pressed=true]{background:var(--bos);color:var(--creme);border-color:var(--bos)}
+.aik-team button i{width:8px;height:8px;border-radius:4px;background:var(--olijf)}
+.aik-team button.werkt i{background:#5c9a3c}.aik-team button.fout i{background:var(--rood)}.aik-team button.wacht i{background:var(--terra)}.aik-team button.slaapt i{background:#b8bba8}
+.aik-schakel{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--grijs);cursor:pointer}
+.aik-kop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
