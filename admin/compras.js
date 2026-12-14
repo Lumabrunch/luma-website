@@ -3,7 +3,7 @@
 
   var formatMoney = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
   var formatDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'Europe/Madrid' });
-  var statuses = { identified: 'Identificado · pendiente de aprobación', insufficient_detail: 'Sin detalle suficiente', review: 'Por revisar', approved: 'Aprobado' };
+  var statuses = { identified: 'Leído', insufficient_detail: 'Sin detalle suficiente', review: 'Sin líneas de producto', approved: 'Leído' };
   var client;
   var version = 0;
   var detailVersion = 0;
@@ -17,7 +17,7 @@
   var formatPercent = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   var formatValue = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 });
   var formatPrice = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 4 });
-  var unitLabels = { kg: 'kg', l: 'l', stuk: 'ud.' };
+  var unitLabels = { kg: 'kg', l: 'l', stuk: 'ud.', verpakking: 'envase' };
 
   function element(tag, value) {
     var node = document.createElement(tag);
@@ -228,7 +228,6 @@
         var classifications = [];
         if (ocr.data) classifications = showOCR(panel, ocr.data);
         else panel.replaceChildren(element('p', 'Este documento no tiene un detalle de revisión disponible.'));
-        appendDecisionForm(panel,id,statusCell,current,classifications,verified.data || []);
         return;
       }
       var heading = element('h2', 'Revisión Makro');
@@ -256,7 +255,6 @@
       wrap.className = 'tbl';
       wrap.append(table);
       panel.replaceChildren(heading, summary, issues, wrap);
-      appendDecisionForm(panel,id,statusCell,current,[],verified.data || []);
       heading.tabIndex = -1;
       heading.focus();
     } catch (error) {
@@ -514,7 +512,7 @@
         categoryRows = rows;
         categoryExpanded = Boolean(search) || !collapsedProductCategories.has(categoryName);
         var label = element('th');
-        label.colSpan = 7;
+        label.colSpan = 8;
         var toggle = element('button');
         toggle.type = 'button';
         toggle.setAttribute('aria-label', categoryName);
@@ -538,14 +536,17 @@
       var row = body.insertRow();
       categoryRows.push(row);
       row.hidden = !categoryExpanded;
-      var select = element('button', product.productnaam);
-      select.type = 'button';
-      select.onclick = function () { showHistory(product); };
-      row.insertCell().append(select);
+      var name = row.insertCell();
+      name.append(element('span', product.productnaam));
+      if (product.verpakking) name.append(element('br'), element('small', product.verpakking));
       var unit = unitLabels[product.eenheid] || product.eenheid;
-      appendCells(row, [product.categorie, product.leverancier || '—']);
-      row.insertCell().append(element('strong', formatNumber(product.laatste_prijs, formatPrice, '/' + unit)));
-      appendCells(row, [displayDate(product.aankoopdatum), formatNumber(product.vorige_prijs, formatPrice, '/' + unit)]);
+      appendCells(row, [product.leverancier || '—', unit]);
+      row.insertCell().append(element('strong', formatNumber(product.prijs_ex_iva, formatPrice, '/' + unit)));
+      var incl = row.insertCell();
+      incl.textContent = formatNumber(product.prijs_incl_iva, formatPrice, '/' + unit);
+      incl.title = 'IVA ' + product.iva_percentage + '%' + (product.iva_bron === 'geschat' ? ' (estimado)' : ' (factura)');
+      if (product.iva_bron === 'geschat') incl.textContent += ' *';
+      appendCells(row, [displayDate(product.aankoopdatum), formatNumber(product.vorige_prijs_ex_iva, formatPrice, '/' + unit)]);
       var change = row.insertCell();
       change.textContent = formatNumber(product.prijsverschil_pct, formatPercent, '%');
       if (Number(product.prijsverschil_pct) > 0) change.style.color = 'var(--terracota, #9d3326)';
@@ -561,7 +562,7 @@
     search.oninput = renderProducts;
     message.textContent = 'Cargando productos…';
     try {
-      var result = await client.rpc('inkoop_productprijzen', { p_peildatum: madridDate() });
+      var result = await client.rpc('inkoop_eenheidsprijzen', { p_peildatum: madridDate() });
       if (current !== productVersion) return;
       if (result.error) throw result.error;
       products = result.data || [];
@@ -737,7 +738,7 @@
         appendCells(row, [data.aantal_aankopen, Number.isNaN(date.valueOf()) ? '—' : formatDate.format(date)]);
         var actions = row.insertCell();
         if (Object.hasOwn(statuses, data.status)) {
-          var button = element('button', 'Ver revisión');
+          var button = element('button', 'Ver detalle');
           button.type = 'button';
           button.addEventListener('click', function () { showDetails(data.drive_id,statusCell); });
           actions.append(button);
