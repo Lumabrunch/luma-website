@@ -11,6 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./ai-kantoor.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+  <script src="./ai-kantoor.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script type="module" src="./hq-access.js"></script>
 </head>
@@ -86,7 +89,30 @@
       <h1>AI Office</h1>
       <div class="connection"><span id="connection" role="status">n8n laden…</span><button id="refresh" type="button">Vernieuwen</button><small id="sync"></small></div>
     </header>
-    <section id="kantoor" aria-label="Isometrisch AI Office">
+    <section id="kantoor" aria-label="AI-kantoor">
+      <div class="aik">
+        <div class="aik-tellers" id="aik-tellers"></div>
+        <div id="kantoor3d" role="img" aria-label="3D-kantoor met de agents van Luma. Sleep om te draaien, knijp om te zoomen."><div class="k3-knoppen"><button type="button" id="aik-labels">Labels: rustig</button><button type="button" id="aik-beginstand">Beginstand</button></div></div>
+        <canvas id="aik-doek" hidden aria-label="Kantoor van bovenaf met de agents van Luma"></canvas>
+        <div class="aik-legenda">
+          <span><b>Slepen</b> = draaien · <b>knijpen</b> of <b>⌘ + scrollen</b> = zoomen</span>
+          <span><b>⌨️ Aan het bureau</b>: werkt (of deed dat in de laatste 10 min)</span>
+          <span><b>☕ Koffie, kletsen</b>: rust</span>
+          <span><b>✋ Bij jouw stoel</b>: wacht op jouw akkoord</span>
+          <span><b>❗ IJsbeert</b>: laatste run fout</span>
+          <span><b>💤 Op de bank</b>: staat uit</span>
+        </div>
+        <div class="aik-onder">
+          <aside class="aik-vak" id="aik-paneel" aria-live="polite"><h2>Kies iemand</h2><p class="aik-meta">Klik in het kantoor op een poppetje, of kies hiernaast een naam.</p></aside>
+          <section class="aik-vak">
+            <div class="aik-kop"><h2>Het team</h2><label class="aik-schakel"><input type="checkbox" id="aik-alles"> Toon ook uitgeschakelde tests</label></div>
+            <div class="aik-team" id="aik-team"></div>
+            <p class="aik-meta" id="aik-bron"></p>
+          </section>
+        </div>
+      </div>
+      <!-- Vorige AI Office-weergave: blijft in de pagina omdat app.js deze elementen gebruikt, maar is verborgen. -->
+      <div hidden>
       <div class="scene">
         <canvas id="office-3d-canvas" width="1000" height="570" tabindex="0" aria-label="3D AI Office. Sleep of gebruik de pijltjestoetsen om rond te kijken." hidden></canvas>
         <canvas id="office-canvas" width="1000" height="570" aria-hidden="true"></canvas>
@@ -99,6 +125,7 @@
       <article id="station-detail" class="panel" aria-live="polite">
         <h2>Werkplek bekijken</h2><p>Kies een agent of werkplek om taken en recente uitvoeringen te bekijken.</p>
       </article>
+      </div>
     </section>
     <section id="overzicht" aria-labelledby="overview-title">
       <h2 id="overview-title">Managementoverzicht</h2>

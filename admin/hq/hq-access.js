@@ -71,6 +71,6 @@ window.addEventListener('hashchange', tellParent);
 checkAccess().then(ok => {
   if (!ok) return;
   tellParent();
-  return Promise.all([import('./app.js'), import('./restaurant.js'), import('./dashboard.js')]);
+  return Promise.all([import('./app.js'), import('./restaurant.js'), import('./dashboard.js'), import('./ai-kantoor-hq.js')]);
 }).catch(() => showAccessError(503));
 client?.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') showAccessError(401); });
