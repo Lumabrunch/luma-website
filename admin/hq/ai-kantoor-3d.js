@@ -154,7 +154,7 @@ export function maakKantoor3D(houder, { onKies } = {}) {
 
     // wanden
     const glas = new THREE.MeshPhysicalMaterial({ color: "#d9eef2", transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0, depthWrite: false });
-    const raamGlas = new THREE.MeshLambertMaterial({ color: nacht ? "#2a3b5c" : "#cfe7f0", emissive: nacht ? "#1c2a48" : "#9fc7d6", emissiveIntensity: nacht ? 0.6 : 0.35 });
+    const raamGlas = new THREE.MeshLambertMaterial({ color: nacht ? "#394A32" : "#4C6143", emissive: nacht ? "#263321" : "#394A32", emissiveIntensity: nacht ? 0.6 : 0.35 }); // Luma-bosgroen
     const kamerVanMuur = (x, y) => {
       for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const k = p.kamerAt[y + dy]?.[x + dx]; if (k) return k; }
       return null;
