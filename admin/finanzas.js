@@ -18,6 +18,7 @@
     '#t-facturas select.fa-est.enviado_gestor{background:#E4D3B9;color:#6A4128}' +
     '#t-facturas .fa-duda{color:var(--terracota);font-weight:700}' +
     '#t-facturas .fa-prov td{padding:7px 10px}' +
+    '#t-resumen td.num,#t-resumen th.num{text-align:right;white-space:nowrap}#t-resumen tr.tot td{border-top:2px solid var(--suave)}' +
     '#t-gastos td.num,#t-gastos th.num{text-align:right;white-space:nowrap}#t-gastos td .sub{font-size:13px;color:var(--texto)}';
   document.head.appendChild(css);
 
@@ -370,5 +371,73 @@
     }
   }
 
-  window.LumaFinanzas = { facturas: abrir, gastos: abrirGastos };
+  // ======================= Resumen =======================
+  // Datos: Supabase public.resumen_mensual = copia del Maandoverzicht (Google Sheet), n8n lo copia cada noche a las 22:30.
+  var R = [], rst = { mes: null }, rCargado = false;
+  function pct(n, base) { return base ? (n / base * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' %' : ''; }
+  function gastosDe(r) { return r.omzet_excl != null && r.resultaat != null ? Number(r.omzet_excl) - Number(r.resultaat) : null; }
+  function delta(a, b, alReves) {
+    if (a == null || b == null) return '';
+    var d = Number(a) - Number(b); if (Math.abs(d) < 0.5) return '<span class="muted">=</span>';
+    var bueno = alReves ? d < 0 : d > 0;
+    return '<span style="color:' + (bueno ? 'var(--ok)' : 'var(--terracota)') + ';font-weight:700">' + (d > 0 ? '+' : '−') + eur(Math.abs(d)) + '</span>';
+  }
+  function rPintar() {
+    if (!R.length) { $('t-resumen').innerHTML = '<h1 class="f">Resumen</h1><p class="muted">Todavía no hay meses cerrados.</p>'; return; }
+    if (!rst.mes || !R.some(function (r) { return r.maand === rst.mes; })) rst.mes = R[0].maand;
+    var i = R.findIndex(function (r) { return r.maand === rst.mes; }), r = R[i], prev = R[i + 1] || null;
+    var ventas = Number(r.omzet_excl) || 0, gastos = gastosDe(r);
+    var est = function (b) { return b === 'schatting' ? ' <span class="tag warn">estimado</span>' : b === 'vast' ? ' <span class="tag off">fijo</span>' : ''; };
+    var filas = [
+      ['Ventas caja (con IVA)', 'omzet_incl', false, ''],
+      ['Descuentos en caja (con IVA)', 'kortingen_incl', true, ''],
+      ['Glovo (con IVA)', 'glovo_incl', false, ''],
+      ['<b>Ventas sin IVA</b>', 'omzet_excl', false, 'tot'],
+      ['Compras y otros gastos (sin IVA)', 'inkopen_excl', true, ''],
+      ['Personal (nóminas + SS empresa)', 'personeel', true, ''],
+      ['Gestoría (sin IVA)', 'gestor_excl', true, ''],
+      ['Autónomo', 'autonomo', true, ''],
+      ['Alquiler', 'huur', true, ''],
+      ['Luz' + est(r.bron_stroom), 'stroom', true, ''],
+      ['Agua' + est(r.bron_water), 'water', true, ''],
+      ['<b>Resultado (antes de IRPF)</b>', 'resultaat', false, 'tot']
+    ];
+    var hist = R.slice().reverse(), maxAbs = Math.max.apply(null, hist.map(function (h) { return Math.abs(Number(h.resultaat) || 0); }).concat([1]));
+    $('t-resumen').innerHTML =
+      '<div class="row between"><div><h1 class="f">Resumen</h1><div class="muted">Del Maandoverzicht (cierre de mes). Se actualiza cada noche.</div></div>' +
+      '<select id="rs-mes" aria-label="Mes">' + R.map(function (x) { return '<option value="' + x.maand + '"' + (x.maand === rst.mes ? ' selected' : '') + '>' + esc(mesTxt(x.maand)) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="card" style="margin-top:14px"><h2 class="f" style="margin:0">' + esc(mesTxt(r.maand)) + '</h2><div class="res-k">' +
+      '<div><div class="muted">Ventas sin IVA</div><div class="n">' + eur(r.omzet_excl) + '</div></div>' +
+      '<div><div class="muted">Gastos</div><div class="n">' + eur(gastos) + '</div></div>' +
+      '<div><div class="muted">Resultado</div><div class="n' + (Number(r.resultaat) < 0 ? ' mal' : '') + '">' + eur(r.resultaat) + '</div>' + (ventas ? '<div class="muted">' + pct(Number(r.resultaat), ventas) + ' de las ventas</div>' : '') + '</div>' +
+      '<div><div class="muted">IVA a apartar</div><div class="n">' + eur(r.iva_opzij) + '</div></div>' +
+      '</div>' + (r.opmerking ? '<p class="muted" style="margin:12px 0 0">' + esc(r.opmerking) + '</p>' : '') + '</div>' +
+      '<div class="card tbl" style="margin-top:14px"><h2 class="f">Desglose</h2><table><thead><tr><th>Concepto</th><th class="num">Importe</th><th class="num">% ventas</th><th class="num">vs ' + (prev ? esc(mesTxt(prev.maand)) : 'mes anterior') + '</th></tr></thead><tbody>' +
+      filas.map(function (f) {
+        var v = r[f[1]];
+        return '<tr' + (f[3] ? ' class="tot"' : '') + '><td>' + f[0] + '</td><td class="num">' + (f[3] ? '<b>' + eur(v) + '</b>' : eur(v)) + '</td>' +
+          '<td class="num muted">' + (v != null && f[1] !== 'omzet_excl' && f[1] !== 'omzet_incl' && f[1] !== 'glovo_incl' && f[1] !== 'kortingen_incl' ? pct(Number(v), ventas) : '') + '</td>' +
+          '<td class="num">' + (prev ? delta(v, prev[f[1]], f[2]) : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="card tbl" style="margin-top:14px"><h2 class="f">IVA del mes</h2><table><tbody>' +
+      '<tr><td>IVA de las ventas</td><td class="num">' + eur(r.iva_verkopen) + '</td></tr>' +
+      '<tr><td>IVA deducible (compras, gestoría…)</td><td class="num">− ' + eur(r.iva_aftrekbaar) + '</td></tr>' +
+      '<tr class="tot"><td><b>A apartar para Hacienda</b></td><td class="num"><b>' + eur(r.iva_opzij) + '</b></td></tr></tbody></table></div>' +
+      '<div class="card tbl" style="margin-top:14px"><h2 class="f">Meses</h2><table><thead><tr><th>Mes</th><th class="num">Ventas sin IVA</th><th class="num">Gastos</th><th class="num">Resultado</th><th style="width:30%"></th><th class="num">IVA a apartar</th></tr></thead><tbody>' +
+      R.map(function (h) {
+        var res = Number(h.resultaat) || 0, w = Math.round(Math.abs(res) / maxAbs * 100);
+        return '<tr' + (h.maand === rst.mes ? ' style="background:var(--suave)"' : '') + '><td>' + esc(mesTxt(h.maand)) + '</td><td class="num">' + eur(h.omzet_excl) + '</td><td class="num">' + eur(gastosDe(h)) + '</td>' +
+          '<td class="num"><b>' + eur(h.resultaat) + '</b></td><td><div style="height:10px;border-radius:5px;width:' + w + '%;background:' + (res < 0 ? 'var(--terracota)' : 'var(--ok)') + '"></div></td><td class="num">' + eur(h.iva_opzij) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted">El mes en curso aparece cuando se cierra (aprobación del cierre mensual en Telegram). Resultado antes de IRPF.</p>';
+    $('rs-mes').addEventListener('change', function () { rst.mes = this.value; rPintar(); });
+  }
+  async function abrirResumen(forzar) {
+    if (rCargado && !forzar) return rPintar();
+    $('t-resumen').innerHTML = '<h1 class="f">Resumen</h1><p class="muted">Cargando…</p>';
+    try { R = await q(sb.from('resumen_mensual').select('*').order('maand', { ascending: false })); rCargado = true; rPintar(); }
+    catch (e) { $('t-resumen').innerHTML = '<h1 class="f">Resumen</h1><p class="muted">No se pudo cargar el resumen.</p>'; A.fail(e); }
+  }
+
+  window.LumaFinanzas = { facturas: abrir, gastos: abrirGastos, resumen: abrirResumen };
 })();
