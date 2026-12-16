@@ -17,6 +17,8 @@
     '#t-facturas select.fa-est.revisado{background:#DCE8D6;color:#2F4F26}' +
     '#t-facturas select.fa-est.enviado_gestor{background:#E4D3B9;color:#6A4128}' +
     '#t-facturas .fa-duda{color:var(--terracota);font-weight:700}' +
+    '#t-facturas .fa-rev{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#t-facturas .fa-rev .btn{padding:6px 12px;font-size:14px}' +
+    '#t-facturas .fa-deshacer{all:unset;cursor:pointer;font-size:13px;text-decoration:underline;color:var(--texto)}' +
     '#t-facturas .fa-prov td{padding:7px 10px}' +
     '#t-resumen td.num,#t-resumen th.num{text-align:right;white-space:nowrap}#t-resumen tr.tot td{border-top:2px solid var(--suave)}' +
     '#t-gastos td.num,#t-gastos th.num{text-align:right;white-space:nowrap}#t-gastos td .sub{font-size:13px;color:var(--texto)}';
@@ -33,7 +35,8 @@
   function mesDe(f) { return f.factuurdatum ? f.factuurdatum.slice(0, 7) : 'sin-fecha'; }
   function mesTxt(m) { if (m === 'sin-fecha') return 'Sin fecha'; var p = m.split('-'); return MESES[Number(p[1]) - 1] + ' ' + p[0]; }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
-  function duda(f) { return f.zeker === false || /controleren/i.test(f.map || ''); }
+  function dudoso(f) { return f.zeker === false || /controleren/i.test(f.map || ''); }
+  function duda(f) { return dudoso(f) && !f.revision; }
   function esFactura(f) { return f.soort === 'factuur' || f.soort === 'creditfactuur'; }
 
   function pasaTipo(f) {
@@ -94,7 +97,11 @@
   // Para el gestor: todo lo que está en una carpeta de trimestre en Drive ("2026 › Q4", también "› Kassa & SumUp").
   // No van: "Controleren" (por revisar), "Mercadona-tickets" (van en la factura mensual) ni "Privé".
   var tri = null;
-  function triDe(f) { var m = /^(\d{4}) › (Q[1-4])/.exec(f.map || ''); return m ? m[1] + '-' + m[2] : null; }
+  function triDe(f) {
+    if (f.revision === 'rechazado') return null;
+    var m = /^(\d{4}) › (Q[1-4])/.exec(f.map || ''); if (m) return m[1] + '-' + m[2];
+    return f.revision === 'aprobado' && f.jaar && f.kwartaal ? f.jaar + '-' + f.kwartaal : null;
+  }
   function triTxt(t) { var p = t.split('-'); return p[1].replace('Q', '') + 'º trimestre ' + p[0]; }
   function triDocs(t) { return D.filter(function (f) { return triDe(f) === t; }); }
   function triDudas(t) { var p = t.split('-'); return D.filter(function (f) { return duda(f) && !triDe(f) && String(f.jaar) === p[0] && f.kwartaal === p[1]; }); }
@@ -108,6 +115,7 @@
     var gastos = ds.filter(function (f) { return f.soort !== 'kassarapport'; }), caja = ds.filter(function (f) { return f.soort === 'kassarapport'; });
     var sum = function (arr, k) { return arr.reduce(function (s, f) { return s + (Number(f[k]) || 0); }, 0); };
     var enviados = ds.filter(function (f) { return f.estado === 'enviado_gestor'; }).length, faltan = ds.length - enviados;
+    var fuera = ds.filter(function (f) { return f.revision === 'aprobado' && !/^\d{4} › Q[1-4]/.test(f.map || ''); }).length;
     $('fa-tri').innerHTML =
       '<div class="row between"><h2 class="f" style="margin:0">Trimestre para el gestor</h2>' +
       '<select id="fa-tri-sel" aria-label="Trimestre">' + ts.map(function (t) { return '<option value="' + t + '"' + (t === tri ? ' selected' : '') + '>' + triTxt(t) + '</option>'; }).join('') + '</select></div>' +
@@ -118,14 +126,20 @@
       '<div><div class="muted">Informes de caja</div><div class="n">' + caja.length + '</div></div>' +
       '<div><div class="muted">Enviados</div><div class="n">' + enviados + ' / ' + ds.length + '</div></div>' +
       '</div>' +
-      (dudas.length ? '<p class="fa-duda" style="margin:12px 0 0">Hay ' + dudas.length + ' documento(s) de este trimestre por revisar. No están en la lista hasta que se revisen.</p>' : '') +
+      (dudas.length ? '<div class="row" style="margin:12px 0 0;align-items:center"><p class="fa-duda" style="margin:0">Hay ' + dudas.length + ' documento(s) de este trimestre por revisar. No están en la lista hasta que los apruebes.</p><button class="btn t s" id="fa-tri-rev" type="button">Revisar ahora</button></div>' : '') +
       '<div class="row" style="margin-top:14px">' +
       '<button class="btn o s" id="fa-tri-csv" type="button">Descargar lista (CSV)</button>' +
       '<button class="btn o s" id="fa-tri-ver" type="button">Ver documentos</button>' +
       (faltan ? '<button class="btn s" id="fa-tri-env" type="button">Marcar ' + faltan + ' como enviados al gestor</button>' : '<span class="tag ok">Todo enviado al gestor</span>') +
       '</div>' +
-      '<p class="muted" style="margin:10px 0 0">Los PDF están en Drive, carpeta ' + esc(tri.replace('-', ' › ')) + '. El envío lo haces tú (o Hermes); aquí solo se marca.</p>';
+      '<p class="muted" style="margin:10px 0 0">Los PDF están en Drive, carpeta ' + esc(tri.replace('-', ' › ')) + '. El envío lo haces tú (o Hermes); aquí solo se marca.</p>' +
+      (fuera ? '<p class="muted" style="margin:4px 0 0">⚠️ ' + fuera + ' aprobado(s) por ti siguen en la carpeta Controleren: el enlace al PDF está en la lista CSV.</p>' : '');
     $('fa-tri-sel').addEventListener('change', function () { tri = this.value; pintarTri(); });
+    if (dudas.length) $('fa-tri-rev').addEventListener('click', function () {
+      st.mes = null; st.tipo = 'dudas'; st.estado = ''; st.buscar = '';
+      $('fa-mes').value = ''; $('fa-estado').value = ''; $('fa-buscar').value = ''; $('fa-tipo').value = 'dudas';
+      pintar(); $('fa-lista').scrollIntoView({ behavior: 'smooth' });
+    });
     $('fa-tri-csv').addEventListener('click', function () { csv(tri, ds); });
     $('fa-tri-ver').addEventListener('click', function () {
       st.mes = null; st.tipo = 'gestor'; st.estado = ''; st.buscar = '';
@@ -161,6 +175,27 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
+  function revisar(id, rev) {
+    var f = D.filter(function (x) { return x.id === id; })[0]; if (!f) return;
+    async function guardar(v, err, b) {
+      if (b) b.disabled = true;
+      try { await q(sb.from('facturas').update(v).eq('id', f.id)); Object.keys(v).forEach(function (k) { f[k] = v[k]; }); A.closeDlg(); pintar(); }
+      catch (e) { if (err) { err.textContent = e.message || String(e); b.disabled = false; } else A.fail(e); }
+    }
+    if (!rev) { if (confirm('¿Deshacer la decisión? El documento vuelve a "por revisar".')) guardar({ revision: null, revision_nota: null, revisado_en: null }); return; }
+    var si = rev === 'aprobado';
+    A.dlg('<h2 class="f">' + (si ? '✅ Es de Luma' : '❌ Fuera') + '</h2>' +
+      '<p><b>' + esc(f.leverancier || '—') + '</b> · ' + fecha(f.factuurdatum) + ' · ' + eur(f.totaal) + '</p>' +
+      (f.opmerking ? '<p class="muted">' + esc(f.opmerking) + '</p>' : '') +
+      '<p class="muted">' + (si ? 'Cuenta como gasto de Luma y entra en la lista del ' + (f.jaar && f.kwartaal ? triTxt(f.jaar + '-' + f.kwartaal) : 'trimestre') + ' para el gestor.' : 'No cuenta como gasto de Luma (privado, duplicado o no es una factura). El PDF no se borra.') + '</p>' +
+      '<label>Nota (opcional)<input id="x-rn" style="width:100%" placeholder="' + (si ? 'p. ej. 18,63 € en el banco' : 'p. ej. duplicado, privado') + '"></label>' +
+      '<div class="msg err" id="x-e"></div><div class="row"><button class="btn" id="x-ok" type="button">Guardar</button><button class="btn o" id="x-no" type="button">Cancelar</button></div>');
+    $('x-no').addEventListener('click', A.closeDlg);
+    $('x-ok').addEventListener('click', function () {
+      guardar({ revision: rev, revision_nota: $('x-rn').value.trim() || null, revisado_en: new Date().toISOString() }, $('x-e'), this);
+    });
+  }
+
   function pintar() {
     pintarTri();
     var vs = visibles();
@@ -190,7 +225,11 @@
     $('fa-lista').innerHTML = vs.map(function (f) {
       var tipo = SOORT[f.soort] || f.soort || '';
       var sub = [tipo, f.factuurnummer ? 'nº ' + f.factuurnummer : '', f.kostensoort || ''].filter(Boolean).map(esc).join(' · ');
-      var aviso = duda(f) ? '<div class="sub fa-duda">Por revisar' + (f.opmerking ? ': ' + esc(f.opmerking) : '') + '</div>' : '';
+      var aviso = '';
+      if (duda(f)) aviso = '<div class="sub fa-duda">Por revisar' + (f.opmerking ? ': ' + esc(f.opmerking) : '') + '</div>' +
+        '<div class="fa-rev"><button class="btn s" type="button" data-rev="aprobado" data-id="' + esc(f.id) + '">✅ Es de Luma</button><button class="btn o s" type="button" data-rev="rechazado" data-id="' + esc(f.id) + '">❌ Fuera</button></div>';
+      else if (f.revision) aviso = '<div class="sub"><span class="tag ' + (f.revision === 'aprobado' ? 'ok' : 'off') + '">' + (f.revision === 'aprobado' ? 'Aprobado: cuenta para el trimestre' : 'Rechazado: no cuenta') + '</span>' +
+        (f.revision_nota ? ' ' + esc(f.revision_nota) : '') + ' <button class="fa-deshacer" type="button" data-rev="" data-id="' + esc(f.id) + '">deshacer</button></div>';
       var sel = '<select class="fa-est ' + esc(f.estado) + '" data-id="' + esc(f.id) + '" aria-label="Estado">' + Object.keys(ESTADO).map(function (e) {
         return '<option value="' + e + '"' + (f.estado === e ? ' selected' : '') + '>' + ESTADO[e] + '</option>';
       }).join('') + '</select>';
@@ -202,6 +241,9 @@
         '<td>' + sel + '</td><td>' + pdf + '</td></tr>';
     }).join('') || '<tr><td colspan="8" class="muted">No hay documentos con estos filtros.</td></tr>';
 
+    Array.prototype.forEach.call(document.querySelectorAll('#fa-lista [data-rev]'), function (b) {
+      b.addEventListener('click', function () { revisar(b.dataset.id, b.dataset.rev); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('#fa-lista select.fa-est'), function (s) {
       s.addEventListener('change', async function () {
         var f = D.filter(function (x) { return x.id === s.dataset.id; })[0], antes = f.estado, nuevo = s.value;
@@ -248,7 +290,7 @@
   function facturasDe(g, m) {
     if (!g.proveedor_match) return [];
     var k = norm(g.proveedor_match);
-    return D.filter(function (f) { return esFactura(f) && mesDe(f) === m && norm(f.leverancier).indexOf(k) >= 0; });
+    return D.filter(function (f) { return esFactura(f) && f.revision !== 'rechazado' && mesDe(f) === m && norm(f.leverancier).indexOf(k) >= 0; });
   }
   function estadoDe(g, m) {
     var fs = facturasDe(g, m), t = toca(g, m), hoy = mesHoy();
@@ -332,7 +374,14 @@
       '</div><label>Nota<input id="x-no2" value="' + esc(g.nota) + '" style="width:100%"></label>' +
       '<label class="chk"><input type="checkbox" id="x-v"' + (g.variable ? ' checked' : '') + '> El importe cambia (es una estimación)</label>' +
       '<label class="chk"><input type="checkbox" id="x-a"' + (g.activo ? ' checked' : '') + '> Activo (quita el visto si ya no lo pagas)</label>' +
-      '<div class="msg err" id="x-e"></div><div class="row"><button class="btn" id="x-ok" type="button">Guardar</button><button class="btn o" id="x-no" type="button">Cancelar</button></div>');
+      '<div class="msg err" id="x-e"></div><div class="row"><button class="btn" id="x-ok" type="button">Guardar</button><button class="btn o" id="x-no" type="button">Cancelar</button>' +
+      (nuevo ? '' : '<button class="btn t" id="x-del" type="button" style="margin-left:auto">Eliminar</button>') + '</div>');
+    if (!nuevo) $('x-del').addEventListener('click', async function () {
+      if (!confirm('¿Eliminar "' + g.nombre + '" de los gastos fijos? No se puede deshacer. (Las facturas no se tocan.)')) return;
+      var b = this; b.disabled = true;
+      try { await q(sb.from('gastos_fijos').delete().eq('id', g.id)); A.closeDlg(); await abrirGastos(true); }
+      catch (e) { $('x-e').textContent = e.message || String(e); b.disabled = false; }
+    });
     $('x-ok').addEventListener('click', async function () {
       var b = this, err = $('x-e'); err.textContent = '';
       var imp = $('x-i').value.trim().replace(/\./g, '').replace(',', '.');
