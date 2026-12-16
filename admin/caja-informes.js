@@ -417,7 +417,7 @@
       '<div class="row"><input id="pr-q" type="search" placeholder="Buscar…" value="' + esc(st.buscar) + '" style="width:180px">' +
       '<div class="seg"><button type="button" data-or="ventas" class="' + (st.orden === 'ventas' ? 'on' : '') + '">Por ventas</button><button type="button" data-or="cantidad" class="' + (st.orden === 'cantidad' ? 'on' : '') + '">Por unidades</button></div>' +
       '<div class="seg"><button type="button" data-as="0" class="' + (st.asc ? '' : 'on') + '">Más vendidos</button><button type="button" data-as="1" class="' + (st.asc ? 'on' : '') + '">Menos vendidos</button></div>' +
-      '<button class="btn o s" id="pr-csv" type="button">CSV</button></div></div><div id="g-prod"></div></div>' +
+      '<span class="row" style="gap:6px"><button class="btn s" id="pr-xlsx" type="button" title="Descargar Excel (.xlsx) con resumen, productos y extras">Excel</button><button class="btn o s" id="pr-csv" type="button" title="Descargar CSV">CSV</button><button class="btn o s" id="pr-imp" type="button" title="Imprimir o guardar como PDF">Imprimir</button></span></div></div><div id="g-prod"></div></div>' +
       tarjeta('g-opc', 'Extras y opciones más elegidos', '');
     // categorías (barras horizontales)
     var el = $('g-cat');
@@ -447,6 +447,8 @@
       var rows = [['Producto', 'Categoría', 'Unidades', 'Ventas (€)']].concat(ps.map(function (p) { return [p.nombre, p.categoria, String(p.cantidad).replace('.', ','), (p.ventas_cent / 100).toFixed(2).replace('.', ',')]; }));
       descarga('luma-productos-' + st.desde + '_' + st.hasta + '.csv', rows);
     });
+    $('pr-xlsx').addEventListener('click', exportarExcel);
+    $('pr-imp').addEventListener('click', imprimirInforme);
     // opciones
     var oe = $('g-opc');
     if (!R.opciones.length) oe.innerHTML = '<div class="empty">Ningún extra elegido en este periodo.</div>';
@@ -556,6 +558,81 @@
     }
     porGrupo('g-esph', R.esperas_hora, 'hora', function (h) { return h + 'h'; }, function (h) { return h + ':00–' + (+h + 1) + ':00'; });
     porGrupo('g-espd', R.esperas_dia, 'dia', fCorto, fD);
+  }
+
+  // ---------- exportar (Excel / imprimir) ----------
+  function textoPeriodo() {
+    var a = st.desde, b = st.hasta, f = function (s) { var d = new Date(s + 'T12:00:00Z'); return d.getUTCDate() + ' ' + MES[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+    return a === b ? f(a) : f(a) + ' – ' + f(b);
+  }
+  function generado() { return new Date().toLocaleString('es-ES', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function datosExport() {
+    var k = R.kpi;
+    var prods = R.productos.slice().sort(function (a, b) { return b.ventas_cent - a.ventas_cent || b.cantidad - a.cantidad; });
+    var totP = prods.reduce(function (a, p) { return a + Number(p.ventas_cent); }, 0);
+    var totPag = R.pagos.reduce(function (a, p) { return a + Number(p.importe_cent); }, 0);
+    return { k: k, prods: prods, totP: totP, totPag: totPag, tm: k.pedidos ? k.ventas_cent / k.pedidos : 0, pc: k.comensales ? k.ventas_cent / k.comensales : 0 };
+  }
+  function exportarExcel() {
+    var D = datosExport(), E = function (c) { return { v: Number(c) / 100, s: 'eur' }; }, EB = function (c) { return { v: Number(c) / 100, s: 'eur_negrita' }; };
+    var H = function (t) { return { v: t, s: 'cabecera' }; }, B = function (t) { return { v: t, s: 'negrita' }; }, N = function (n) { return { v: Number(n), s: 'num' }; };
+    var res = [
+      [{ v: 'Luma Brunch · Informe de ventas', s: 'titulo' }],
+      ['Periodo', textoPeriodo()],
+      ['Generado', generado()]
+    ];
+    if (st.pruebas) res.push([B('ATENCIÓN'), 'Datos de prueba, no son ventas reales']);
+    res.push([], [H('Resumen'), H('')],
+      ['Ventas', E(D.k.ventas_cent)], ['Pedidos', N(D.k.pedidos)], ['Comensales', N(D.k.comensales)], ['Ticket medio', E(D.tm)], ['Por comensal', E(D.pc)]);
+    if (R.devoluciones && R.devoluciones.veces) res.push(['Devoluciones (ya restadas)', { v: -Number(R.devoluciones.importe_cent) / 100, s: 'eur' }, N(R.devoluciones.veces), 'tickets']);
+    res.push([], [H('Categoría'), H('Unidades'), H('Ventas'), H('% ventas')]);
+    R.categorias.forEach(function (c) { res.push([c.categoria, N(c.cantidad), E(c.ventas_cent), { v: D.totP ? c.ventas_cent / D.totP : 0, s: 'pct' }]); });
+    res.push([B('Total productos'), { v: R.categorias.reduce(function (a, c) { return a + Number(c.cantidad); }, 0), s: 'num_negrita' }, EB(D.totP)]);
+    res.push(['Importe de los productos con extras, antes de descuentos.']);
+    res.push([], [H('Forma de pago'), H('Pagos'), H('Importe'), H('%')]);
+    R.pagos.forEach(function (p) { res.push([MET[p.metodo] || p.metodo, N(p.veces), E(p.importe_cent), { v: D.totPag ? p.importe_cent / D.totPag : 0, s: 'pct' }]); });
+    res.push([B('Total cobrado'), { v: R.pagos.reduce(function (a, p) { return a + Number(p.veces); }, 0), s: 'num_negrita' }, EB(D.totPag)]);
+
+    var pro = [[H('Producto'), H('Categoría'), H('Unidades'), H('Ventas'), H('% ventas')]];
+    D.prods.forEach(function (p) { pro.push([p.nombre, p.categoria, N(p.cantidad), E(p.ventas_cent), { v: D.totP ? p.ventas_cent / D.totP : 0, s: 'pct' }]); });
+    pro.push([B('Total'), '', { v: D.prods.reduce(function (a, p) { return a + Number(p.cantidad); }, 0), s: 'num_negrita' }, EB(D.totP)]);
+
+    var ext = [[H('Extra / opción'), H('Veces'), H('Suplementos')]];
+    R.opciones.forEach(function (o) { ext.push([o.nombre, N(o.veces), E(o.ventas_cent)]); });
+
+    window.LumaExport.xlsx('luma-ventas-' + st.desde + '_' + st.hasta + (st.pruebas ? '-PRUEBA' : '') + '.xlsx', [
+      { nombre: 'Resumen', anchos: [30, 26, 14, 12], filas: res },
+      { nombre: 'Productos', anchos: [38, 22, 11, 13, 10], filas: pro, fijarFila: 1 },
+      { nombre: 'Extras', anchos: [34, 10, 14], filas: ext, fijarFila: 1 }
+    ]);
+  }
+  function imprimirInforme() {
+    var D = datosExport(), X = window.LumaExport, e = X.esc;
+    var tb = function (cols, filas, pie) {
+      return '<table><thead><tr>' + cols.map(function (c) { return '<th' + (c.num ? ' class="num"' : '') + '>' + c.n + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        filas.map(function (f) { return '<tr>' + f.map(function (v, i) { return '<td' + (cols[i].num ? ' class="num"' : '') + '>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>' +
+        (pie ? '<tfoot><tr>' + pie.map(function (v, i) { return '<td' + (cols[i].num ? ' class="num"' : '') + '>' + v + '</td>'; }).join('') + '</tr></tfoot>' : '') + '</table>';
+    };
+    var h = X.cabecera('Informe de ventas', textoPeriodo());
+    if (st.pruebas) h += '<p style="background:#F3E2D6;color:#6A4128;padding:6px 10px;border-radius:6px;font-weight:700">DATOS DE PRUEBA · no son ventas reales</p>';
+    h += '<div class="kpis">' + [['Ventas', eur(D.k.ventas_cent)], ['Pedidos', num(D.k.pedidos)], ['Comensales', num(D.k.comensales)], ['Ticket medio', eur(D.tm)]]
+      .map(function (q) { return '<div class="kpi"><div class="l">' + q[0] + '</div><div class="n">' + q[1] + '</div></div>'; }).join('') + '</div>';
+    if (R.devoluciones && R.devoluciones.veces) h += '<p class="nota">Devoluciones: ' + num(R.devoluciones.veces) + ' tickets · −' + eur(R.devoluciones.importe_cent) + ' (ya restadas de «Ventas»).</p>';
+    h += '<div class="dos"><div><h2>Ventas por categoría</h2>' +
+      tb([{ n: 'Categoría' }, { n: 'Uds.', num: 1 }, { n: 'Ventas', num: 1 }, { n: '%', num: 1 }],
+        R.categorias.map(function (c) { return [e(c.categoria), num(c.cantidad), eur(c.ventas_cent), pct(D.totP ? c.ventas_cent / D.totP : 0)]; }),
+        ['Total', num(R.categorias.reduce(function (a, c) { return a + Number(c.cantidad); }, 0)), eur(D.totP), '']) +
+      '</div><div><h2>Formas de pago</h2>' +
+      tb([{ n: 'Forma de pago' }, { n: 'Pagos', num: 1 }, { n: 'Importe', num: 1 }],
+        R.pagos.map(function (p) { return [e(MET[p.metodo] || p.metodo), num(p.veces), eur(p.importe_cent)]; }),
+        ['Total', num(R.pagos.reduce(function (a, p) { return a + Number(p.veces); }, 0)), eur(D.totPag)]) + '</div></div>';
+    h += '<h2>Productos vendidos (' + num(D.prods.length) + ')</h2>' +
+      tb([{ n: '#' }, { n: 'Producto' }, { n: 'Categoría' }, { n: 'Unidades', num: 1 }, { n: 'Ventas', num: 1 }, { n: '%', num: 1 }],
+        D.prods.map(function (p, i) { return [String(i + 1), e(p.nombre), e(p.categoria), num(p.cantidad, 2), eur(p.ventas_cent), pct(D.totP ? p.ventas_cent / D.totP : 0)]; }),
+        ['', 'Total', '', num(D.prods.reduce(function (a, p) { return a + Number(p.cantidad); }, 0), 2), eur(D.totP), '']);
+    h += '<p class="nota">Importe de los productos con extras, antes de descuentos. «Ventas» arriba es lo vendido después de descuentos y devoluciones.</p>';
+    h += '<footer>Luma Brunch · Benijófar · Generado el ' + e(generado()) + '</footer>';
+    X.imprimir(h, 'Luma – Informe de ventas ' + st.desde + ' a ' + st.hasta);
   }
 
   function descarga(nombre, rows) {
