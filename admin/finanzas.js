@@ -17,7 +17,8 @@
     '#t-facturas select.fa-est.revisado{background:#DCE8D6;color:#2F4F26}' +
     '#t-facturas select.fa-est.enviado_gestor{background:#E4D3B9;color:#6A4128}' +
     '#t-facturas .fa-duda{color:var(--terracota);font-weight:700}' +
-    '#t-facturas .fa-prov td{padding:7px 10px}';
+    '#t-facturas .fa-prov td{padding:7px 10px}' +
+    '#t-gastos td.num,#t-gastos th.num{text-align:right;white-space:nowrap}#t-gastos td .sub{font-size:13px;color:var(--texto)}';
   document.head.appendChild(css);
 
   var D = [];
@@ -214,7 +215,7 @@
   var cargado = false;
   async function abrir(forzar) {
     if (!$('fa-lista')) esqueleto();
-    if (cargado && !forzar) return pintar();
+    if (cargado && !forzar) { if (!$('fa-mes').options.length) { if (D.some(function (f) { return mesDe(f) === mesHoy(); })) st.mes = mesHoy(); pintarMeses(); } return pintar(); }
     $('fa-lista').innerHTML = '<tr><td colspan="8" class="muted">Cargando facturas…</td></tr>';
     try {
       D = await q(sb.from('facturas').select('*').order('factuurdatum', { ascending: false, nullsFirst: false }).limit(5000));
@@ -230,5 +231,144 @@
     }
   }
 
-  window.LumaFinanzas = { facturas: abrir };
+  // ======================= Gastos fijos =======================
+  // Lista de gastos fijos (Supabase public.gastos_fijos) + aviso si falta la factura del mes (se busca en facturas).
+  var G = [], gst = { mes: null }, gCargado = false;
+  var PERIODO = { mensual: 'Cada mes', trimestral: 'Cada 3 meses', anual: 'Cada año' };
+  function mesHoy() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }).slice(0, 7); }
+  function diaHoy() { return Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }).slice(8, 10)); }
+  function toca(g, m) {
+    var n = Number(m.slice(5, 7));
+    if (g.periodicidad === 'mensual') return true;
+    if (!g.mes_inicio) return null; // no sabemos el mes
+    if (g.periodicidad === 'trimestral') return ((n - g.mes_inicio) % 3 + 3) % 3 === 0;
+    return n === g.mes_inicio;
+  }
+  function facturasDe(g, m) {
+    if (!g.proveedor_match) return [];
+    var k = norm(g.proveedor_match);
+    return D.filter(function (f) { return esFactura(f) && mesDe(f) === m && norm(f.leverancier).indexOf(k) >= 0; });
+  }
+  function estadoDe(g, m) {
+    var fs = facturasDe(g, m), t = toca(g, m), hoy = mesHoy();
+    var r = { fs: fs, toca: t, real: fs.reduce(function (s, f) { return s + (Number(f.totaal) || 0); }, 0) };
+    if (g.comprobante === 'recibo_banco') { r.tag = 'off'; r.txt = 'Por banco'; return r; }
+    if (t === false) { r.tag = 'off'; r.txt = 'No toca este mes'; return r; }
+    if (t === null) { r.tag = 'off'; r.txt = 'Falta el mes'; return r; }
+    if (!g.proveedor_match) { r.tag = 'off'; r.txt = 'Sin proveedor'; return r; }
+    if (fs.length >= g.facturas_por_periodo) { r.tag = 'ok'; r.txt = 'Recibida'; return r; }
+    var tarde = m < hoy || (m === hoy && g.dia && diaHoy() > g.dia + 3);
+    r.falta = tarde; r.tag = tarde ? 'warn' : '';
+    r.txt = (tarde ? 'Falta' : 'Pendiente') + (g.facturas_por_periodo > 1 ? ' (' + fs.length + ' de ' + g.facturas_por_periodo + ')' : '');
+    return r;
+  }
+
+  function gEsqueleto() {
+    $('t-gastos').innerHTML =
+      '<div class="row between"><div><h1 class="f">Gastos fijos</h1>' +
+      '<div class="muted">Lo que pagas siempre. Si un gasto tiene proveedor, se mira si su factura ya llegó.</div></div>' +
+      '<div class="row"><select id="gf-mes" aria-label="Mes"></select><button class="btn s" id="gf-nuevo" type="button">Añadir gasto fijo</button></div></div>' +
+      '<div class="card" id="gf-kpi" style="margin-top:14px"></div>' +
+      '<div class="card tbl" style="margin-top:14px"><table><thead><tr><th>Gasto</th><th>Cada</th><th class="num">Importe</th><th>Este mes</th><th class="num">Factura</th><th></th></tr></thead><tbody id="gf-lista"></tbody></table></div>' +
+      '<p class="muted">«Pendiente»: todavía puede llegar. «Falta»: ya debería estar (3 días después del día habitual, o el mes ya pasó). Los importes con ~ son estimados.</p>';
+    $('gf-mes').addEventListener('change', function () { gst.mes = this.value; gPintar(); });
+    $('gf-nuevo').addEventListener('click', function () { gEditar(null); });
+  }
+
+  function gPintar() {
+    var hoy = mesHoy(); if (!gst.mes) gst.mes = hoy;
+    var meses = [], d = new Date(hoy + '-01T12:00:00');
+    for (var i = 0; i < 9; i++) { meses.push(d.toISOString().slice(0, 7)); d.setMonth(d.getMonth() - 1); }
+    $('gf-mes').innerHTML = meses.map(function (m) { return '<option value="' + m + '"' + (m === gst.mes ? ' selected' : '') + '>' + esc(mesTxt(m)) + '</option>'; }).join('');
+    var act = G.filter(function (g) { return g.activo; }), ina = G.filter(function (g) { return !g.activo; });
+    var total = 0, estimado = false, recib = 0, esper = 0, faltan = 0, media = 0;
+    var filas = act.map(function (g) {
+      var e = estadoDe(g, gst.mes);
+      if (g.importe != null) media += Number(g.importe) / (g.periodicidad === 'anual' ? 12 : g.periodicidad === 'trimestral' ? 3 : 1);
+      var esteMes = null;
+      if (e.toca !== false) {
+        if (e.fs.length) esteMes = e.real; else if (g.importe != null) { esteMes = Number(g.importe); estimado = true; }
+        if (esteMes != null) total += esteMes;
+      }
+      if (e.tag === 'ok') { recib++; esper++; } else if (e.tag === 'warn' || e.txt.indexOf('Pendiente') === 0) esper++;
+      if (e.falta) faltan++;
+      var imp = g.importe == null ? '<span class="muted">—</span>' : (g.variable ? '~' : '') + eur(g.importe);
+      var pdf = e.fs.map(function (f) { return f.link ? '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">' + eur(f.totaal) + '</a>' : eur(f.totaal); }).join('<br>');
+      return '<tr><td><b>' + esc(g.nombre) + '</b><div class="sub">' + esc([g.categoria, g.proveedor_match ? 'proveedor: ' + g.proveedor_match : ''].filter(Boolean).join(' · ')) + '</div>' +
+        (g.nota ? '<div class="sub">' + esc(g.nota) + '</div>' : '') + '</td>' +
+        '<td>' + PERIODO[g.periodicidad] + (g.dia ? '<div class="sub">hacia el día ' + g.dia + '</div>' : '') + '</td>' +
+        '<td class="num">' + imp + '</td>' +
+        '<td><span class="tag ' + e.tag + '">' + esc(e.txt) + '</span></td>' +
+        '<td class="num">' + (pdf || '<span class="muted">—</span>') + '</td>' +
+        '<td><button class="btn o s" data-gf="' + esc(g.id) + '" type="button">Editar</button></td></tr>';
+    });
+    if (ina.length) filas.push('<tr><td colspan="6" class="muted" style="padding-top:18px">Desactivados: ' + ina.map(function (g) { return '<a href="#" data-gfi="' + esc(g.id) + '">' + esc(g.nombre) + '</a>'; }).join(', ') + '</td></tr>');
+    $('gf-lista').innerHTML = filas.join('') || '<tr><td colspan="6" class="muted">Todavía no hay gastos fijos.</td></tr>';
+    $('gf-kpi').innerHTML = '<div class="row between"><h2 class="f" style="margin:0">' + esc(mesTxt(gst.mes)) + '</h2></div><div class="res-k">' +
+      '<div><div class="muted">Gastos fijos este mes</div><div class="n">' + (estimado ? '~' : '') + eur(total) + '</div></div>' +
+      '<div><div class="muted">Media por mes</div><div class="n">~' + eur(media) + '</div></div>' +
+      '<div><div class="muted">Facturas recibidas</div><div class="n">' + recib + ' / ' + esper + '</div></div>' +
+      '<div><div class="muted">Faltan</div><div class="n' + (faltan ? ' mal' : '') + '">' + faltan + '</div></div></div>';
+    Array.prototype.forEach.call(document.querySelectorAll('#gf-lista [data-gf]'), function (b) { b.addEventListener('click', function () { gEditar(b.dataset.gf); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('#gf-lista [data-gfi]'), function (b) { b.addEventListener('click', function (ev) { ev.preventDefault(); gEditar(b.dataset.gfi); }); });
+  }
+
+  function gEditar(id) {
+    var g = G.filter(function (x) { return x.id === id; })[0], nuevo = !g;
+    g = g || { nombre: '', periodicidad: 'mensual', facturas_por_periodo: 1, comprobante: 'factura', activo: true, variable: false };
+    var num = function (n) { return n == null ? '' : Number(n).toFixed(2).replace('.', ','); };
+    var opt = function (v, t, cur) { return '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + t + '</option>'; };
+    A.dlg('<h2 class="f">' + (nuevo ? 'Nuevo gasto fijo' : esc(g.nombre)) + '</h2><div class="form">' +
+      '<label>Nombre<input id="x-n" value="' + esc(g.nombre) + '"></label>' +
+      '<label>Categoría<input id="x-c" value="' + esc(g.categoria) + '" placeholder="local, suministros…"></label>' +
+      '<label>Importe (€)<input id="x-i" inputmode="decimal" value="' + num(g.importe) + '"></label>' +
+      '<label>Cada<select id="x-p">' + opt('mensual', 'Cada mes', g.periodicidad) + opt('trimestral', 'Cada 3 meses', g.periodicidad) + opt('anual', 'Cada año', g.periodicidad) + '</select></label>' +
+      '<label>Mes (trimestral/anual)<select id="x-m">' + opt('', '—', g.mes_inicio || '') + MESES.map(function (t, i) { return opt(i + 1, t, g.mes_inicio || ''); }).join('') + '</select></label>' +
+      '<label>Día habitual<input id="x-d" type="number" min="1" max="31" value="' + (g.dia || '') + '"></label>' +
+      '<label>Justificante<select id="x-j">' + opt('factura', 'Llega factura', g.comprobante) + opt('recibo_banco', 'Solo recibo del banco', g.comprobante) + '</select></label>' +
+      '<label>Proveedor (texto en la factura)<input id="x-pm" value="' + esc(g.proveedor_match) + '" placeholder="p. ej. Avatel"></label>' +
+      '<label>Facturas por periodo<input id="x-f" type="number" min="1" max="10" value="' + (g.facturas_por_periodo || 1) + '"></label>' +
+      '</div><label>Nota<input id="x-no2" value="' + esc(g.nota) + '" style="width:100%"></label>' +
+      '<label class="chk"><input type="checkbox" id="x-v"' + (g.variable ? ' checked' : '') + '> El importe cambia (es una estimación)</label>' +
+      '<label class="chk"><input type="checkbox" id="x-a"' + (g.activo ? ' checked' : '') + '> Activo (quita el visto si ya no lo pagas)</label>' +
+      '<div class="msg err" id="x-e"></div><div class="row"><button class="btn" id="x-ok" type="button">Guardar</button><button class="btn o" id="x-no" type="button">Cancelar</button></div>');
+    $('x-ok').addEventListener('click', async function () {
+      var b = this, err = $('x-e'); err.textContent = '';
+      var imp = $('x-i').value.trim().replace(/\./g, '').replace(',', '.');
+      var v = {
+        nombre: $('x-n').value.trim(), categoria: $('x-c').value.trim() || null,
+        importe: imp === '' ? null : Number(imp), periodicidad: $('x-p').value,
+        mes_inicio: $('x-m').value ? Number($('x-m').value) : null, dia: $('x-d').value ? Number($('x-d').value) : null,
+        comprobante: $('x-j').value, proveedor_match: $('x-pm').value.trim() || null,
+        facturas_por_periodo: Number($('x-f').value) || 1, nota: $('x-no2').value.trim() || null,
+        variable: $('x-v').checked, activo: $('x-a').checked, actualizado_en: new Date().toISOString()
+      };
+      if (!v.nombre) { err.textContent = 'Falta el nombre.'; return; }
+      if (v.importe != null && !isFinite(v.importe)) { err.textContent = 'El importe no es un número.'; return; }
+      if (v.periodicidad !== 'mensual' && !v.mes_inicio) { err.textContent = 'Elige el mes (para trimestral: uno de los meses en que llega).'; return; }
+      b.disabled = true;
+      try {
+        if (nuevo) await q(sb.from('gastos_fijos').insert(v)); else await q(sb.from('gastos_fijos').update(v).eq('id', g.id));
+        A.closeDlg(); await abrirGastos(true);
+      } catch (e) { err.textContent = e.message || String(e); b.disabled = false; }
+    });
+  }
+
+  async function abrirGastos(forzar) {
+    if (!$('gf-lista')) gEsqueleto();
+    if (gCargado && !forzar) return gPintar();
+    $('gf-lista').innerHTML = '<tr><td colspan="6" class="muted">Cargando…</td></tr>';
+    try {
+      var r = await Promise.all([
+        q(sb.from('gastos_fijos').select('*').order('orden').order('nombre')),
+        cargado && !forzar ? Promise.resolve(D) : q(sb.from('facturas').select('*').order('factuurdatum', { ascending: false, nullsFirst: false }).limit(5000))
+      ]);
+      G = r[0]; D = r[1]; gCargado = true; cargado = true; gPintar();
+    } catch (e) {
+      $('gf-lista').innerHTML = '<tr><td colspan="6" class="muted">No se pudieron cargar los gastos fijos.</td></tr>';
+      A.fail(e);
+    }
+  }
+
+  window.LumaFinanzas = { facturas: abrir, gastos: abrirGastos };
 })();
