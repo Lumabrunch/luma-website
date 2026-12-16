@@ -133,7 +133,7 @@
       (faltan ? '<button class="btn s" id="fa-tri-env" type="button">Marcar ' + faltan + ' como enviados al gestor</button>' : '<span class="tag ok">Todo enviado al gestor</span>') +
       '</div>' +
       '<p class="muted" style="margin:10px 0 0">Los PDF están en Drive, carpeta ' + esc(tri.replace('-', ' › ')) + '. El envío lo haces tú (o Hermes); aquí solo se marca.</p>' +
-      (fuera ? '<p class="muted" style="margin:4px 0 0">⚠️ ' + fuera + ' aprobado(s) por ti siguen en la carpeta Controleren: el enlace al PDF está en la lista CSV.</p>' : '');
+      (fuera ? '<p class="muted" style="margin:4px 0 0">⚠️ ' + fuera + ' aprobado(s) por ti siguen en la carpeta Controleren; se mueven esta noche a las 21:45. El enlace al PDF ya está en la lista CSV.</p>' : '');
     $('fa-tri-sel').addEventListener('change', function () { tri = this.value; pintarTri(); });
     if (dudas.length) $('fa-tri-rev').addEventListener('click', function () {
       st.mes = null; st.tipo = 'dudas'; st.estado = ''; st.buscar = '';
@@ -182,17 +182,17 @@
       try { await q(sb.from('facturas').update(v).eq('id', f.id)); Object.keys(v).forEach(function (k) { f[k] = v[k]; }); A.closeDlg(); pintar(); }
       catch (e) { if (err) { err.textContent = e.message || String(e); b.disabled = false; } else A.fail(e); }
     }
-    if (!rev) { if (confirm('¿Deshacer la decisión? El documento vuelve a "por revisar".')) guardar({ revision: null, revision_nota: null, revisado_en: null }); return; }
+    if (!rev) { if (confirm('¿Deshacer la decisión? El documento vuelve a "por revisar".')) guardar({ revision: null, revision_nota: null, revisado_en: null, revision_verwerkt: null }); return; }
     var si = rev === 'aprobado';
     A.dlg('<h2 class="f">' + (si ? '✅ Es de Luma' : '❌ Fuera') + '</h2>' +
       '<p><b>' + esc(f.leverancier || '—') + '</b> · ' + fecha(f.factuurdatum) + ' · ' + eur(f.totaal) + '</p>' +
       (f.opmerking ? '<p class="muted">' + esc(f.opmerking) + '</p>' : '') +
-      '<p class="muted">' + (si ? 'Cuenta como gasto de Luma y entra en la lista del ' + (f.jaar && f.kwartaal ? triTxt(f.jaar + '-' + f.kwartaal) : 'trimestre') + ' para el gestor.' : 'No cuenta como gasto de Luma (privado, duplicado o no es una factura). El PDF no se borra.') + '</p>' +
+      '<p class="muted">' + (si ? 'Cuenta como gasto de Luma y entra en la lista del ' + (f.jaar && f.kwartaal ? triTxt(f.jaar + '-' + f.kwartaal) : 'trimestre') + ' para el gestor. Esta noche (21:45) el PDF pasa a esa carpeta de Drive.' : 'No cuenta como gasto de Luma (privado, duplicado o no es una factura). Esta noche (21:45) el PDF pasa a la carpeta «Afgekeurd (telt niet mee)». No se borra nada.') + '</p>' +
       '<label>Nota (opcional)<input id="x-rn" style="width:100%" placeholder="' + (si ? 'p. ej. 18,63 € en el banco' : 'p. ej. duplicado, privado') + '"></label>' +
       '<div class="msg err" id="x-e"></div><div class="row"><button class="btn" id="x-ok" type="button">Guardar</button><button class="btn o" id="x-no" type="button">Cancelar</button></div>');
     $('x-no').addEventListener('click', A.closeDlg);
     $('x-ok').addEventListener('click', function () {
-      guardar({ revision: rev, revision_nota: $('x-rn').value.trim() || null, revisado_en: new Date().toISOString() }, $('x-e'), this);
+      guardar({ revision: rev, revision_nota: $('x-rn').value.trim() || null, revisado_en: new Date().toISOString(), revision_verwerkt: null }, $('x-e'), this);
     });
   }
 
