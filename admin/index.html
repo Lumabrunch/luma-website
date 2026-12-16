@@ -184,7 +184,7 @@
       <button data-tab="personal">Equipo</button>
     </details>
     <details><summary>Compras</summary><button data-tab="compras" type="button">Lista de compras</button></details>
-    <details><summary>Finanzas</summary><button data-tab="facturas" type="button">Facturas</button></details>
+    <details><summary>Finanzas</summary><button data-tab="facturas" type="button">Facturas</button><button data-tab="gastos" type="button">Gastos fijos</button></details>
     <details data-grupo="LUMA HQ"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>LUMA HQ</summary>
       <button data-tab="control">Centro de control</button>
       <button data-tab="kantoor">Oficina IA</button>
@@ -350,6 +350,7 @@
     <section id="t-carta" class="hidden"></section>
     <section id="t-sala" class="hidden"></section>
     <section id="t-facturas" class="hidden"></section>
+    <section id="t-gastos" class="hidden"></section>
     <section id="t-compras" class="hidden">
       <div class="row between"><h1 class="f">Compras</h1>
         <button id="compras-reload" type="button">Actualizar</button>
@@ -521,6 +522,7 @@
     if (t === 'tabletas') loadTabletas();
     if (window.LumaCaja && window.LumaCaja[t]) window.LumaCaja[t]();
     if (t === 'facturas' && window.LumaFinanzas) window.LumaFinanzas.facturas();
+    if (t === 'gastos' && window.LumaFinanzas) window.LumaFinanzas.gastos();
   }
   // LUMA HQ (virtueel kantoor) draait in een frame op hetzelfde domein: zelfde login.
   var HQ = { control: '#controle', kantoor: '#kantoor' };
@@ -1344,6 +1346,6 @@
 <script src="caja-informes.js?v=20261216"></script>
 <script src="caja-sala.js"></script>
 <script src="horario.js"></script>
-<script src="finanzas.js?v=20261216b"></script>
+<script src="finanzas.js?v=20261216c"></script>
 </body>
 </html>
