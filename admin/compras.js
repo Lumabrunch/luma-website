@@ -485,7 +485,8 @@
     await load();
   }
 
-  var collapsedProductCategories = new Set();
+  // Categorías cerradas al abrir la página; se abren una a una (o todas al buscar).
+  var expandedProductCategories = new Set();
 
   function renderProducts() {
     var body = document.getElementById('compras-products');
@@ -510,7 +511,7 @@
         const categoryName = category;
         const rows = [];
         categoryRows = rows;
-        categoryExpanded = Boolean(search) || !collapsedProductCategories.has(categoryName);
+        categoryExpanded = Boolean(search) || expandedProductCategories.has(categoryName);
         var label = element('th');
         label.colSpan = 8;
         var toggle = element('button');
@@ -525,8 +526,8 @@
         toggle.onclick = function () {
           var expanded = toggle.getAttribute('aria-expanded') !== 'true';
           if (!search) {
-            if (expanded) collapsedProductCategories.delete(categoryName);
-            else collapsedProductCategories.add(categoryName);
+            if (expanded) expandedProductCategories.add(categoryName);
+            else expandedProductCategories.delete(categoryName);
           }
           setExpanded(expanded);
         };

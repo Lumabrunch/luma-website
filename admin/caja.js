@@ -21,13 +21,32 @@
     '.sw.on{background:#DCE8D6;color:#2F4F26}.sw.on:before{background:#3F6B34}' +
     '.opt-l{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px}.opt-l label{flex-direction:row;align-items:center;gap:6px;font-weight:500}' +
     '.grp-l li{flex-wrap:wrap}' +
-    '.sub{font-size:13px;color:#6C7161}';
+    '.sub{font-size:13px;color:#6C7161}' +
+    '.plg-h{cursor:pointer;user-select:none}' +
+    '.plg-h .chev{display:inline-block;width:18px;color:#6C7161;transition:transform .15s}' +
+    '.card.plg:not(.cerrada) .plg-h .chev{transform:rotate(90deg)}' +
+    '.card.plg.cerrada table{display:none}.card.plg.cerrada .plg-h{margin-bottom:0!important}';
   document.head.appendChild(css);
 
   var D = { cats: [], prods: [], grupos: [], opts: [], links: [], prns: [], excl: [] };
   var AJ = {};
   var by = {};
   var st = { vista: 'productos', cat: null, buscar: '', ver: 'venta', grupo: null };
+  // Categorías y grupos plegables: cerrados al abrir la página, se abren uno a uno.
+  // Al buscar o al elegir una sola categoría se muestran abiertos.
+  var abiertas = { productos: {}, opciones: {} };
+  function abierta(tipo, id) { return !!(st.buscar || (tipo === 'productos' && st.cat) || abiertas[tipo][id]); }
+  function plegables() {
+    each('#ca-body [data-tg]', function (h) {
+      h.addEventListener('click', function (ev) {
+        if (ev.target.closest('button')) return;
+        var card = h.closest('.card'), k = h.dataset.tg.split(':');
+        var abrir = card.classList.contains('cerrada');
+        card.classList.toggle('cerrada', !abrir); h.setAttribute('aria-expanded', String(abrir));
+        abiertas[k[0]][k[1]] = abrir;
+      });
+    });
+  }
 
   // ---------- utilidades ----------
   function eur(c) { return c == null ? '—' : (c / 100).toFixed(2).replace('.', ',') + ' €'; }
@@ -130,8 +149,9 @@
       if (!ps.length && (st.buscar || st.ver === 'no')) return '';
       var estado = c.archivada ? '<span class="tag off">Archivada</span>' : !c.activa ? '<span class="tag off">Inactiva</span>' : c.temporada ? '<span class="tag warn">Temporada</span>' : '<span class="tag ok">Activa</span>';
       var prn = [c.impresora1_id, c.impresora2_id].filter(Boolean).map(function (i) { return '<span class="prn">' + esc((by.prn[i] || {}).nombre || '?') + '</span>'; }).join('') || '<span class="muted">sin puesto</span>';
-      return '<div class="card tbl"><div class="row between" style="margin-bottom:8px"><div><h2 class="f" style="margin:0">' + esc(c.nombre_es) + ' ' + estado + '</h2>' +
-        '<div class="sub">IVA ' + ivaTxt(c.iva) + ' · imprime en ' + prn + '</div></div>' +
+      var ab = abierta('productos', c.id);
+      return '<div class="card tbl plg' + (ab ? '' : ' cerrada') + '"><div class="row between plg-h" data-tg="productos:' + c.id + '" aria-expanded="' + ab + '" style="margin-bottom:8px"><div><h2 class="f" style="margin:0"><span class="chev">▸</span>' + esc(c.nombre_es) + ' ' + estado + '</h2>' +
+        '<div class="sub">' + ps.length + ' productos · IVA ' + ivaTxt(c.iva) + ' · imprime en ' + prn + '</div></div>' +
         '<div class="row"><button class="btn o s" data-ec="' + c.id + '" type="button">Editar categoría</button><button class="btn s" data-np="' + c.id + '" type="button">+ Producto</button></div></div>' +
         '<table><thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">IVA</th><th>Imprime en</th><th>Opciones</th><th>Estado</th></tr></thead><tbody>' +
         (ps.map(function (p) {
@@ -153,6 +173,7 @@
         catch (e) { b.disabled = false; A.fail(e); }
       });
     });
+    plegables();
     each('#ca-body [data-ec]', function (b) { b.addEventListener('click', function () { dlgCategoria(by.cat[b.dataset.ec]); }); });
     each('#ca-body [data-np]', function (b) { b.addEventListener('click', function () { st.cat = b.dataset.np; dlgProducto(null); }); });
   }
@@ -165,7 +186,8 @@
       if (bq && norm(g.nombre).indexOf(bq) < 0) os = os.filter(function (o) { return norm(o.nombre).indexOf(bq) >= 0; });
       if (bq && !os.length && norm(g.nombre).indexOf(bq) < 0) return '';
       var nprod = D.links.filter(function (l) { return l.grupo_id === g.id; }).length;
-      return '<div class="card tbl"><div class="row between" style="margin-bottom:8px"><div><h2 class="f" style="margin:0">' + esc(g.nombre) + (g.activo ? '' : ' <span class="tag off">Inactivo</span>') + '</h2>' +
+      var ab = abierta('opciones', g.id);
+      return '<div class="card tbl plg' + (ab ? '' : ' cerrada') + '"><div class="row between plg-h" data-tg="opciones:' + g.id + '" aria-expanded="' + ab + '" style="margin-bottom:8px"><div><h2 class="f" style="margin:0"><span class="chev">▸</span>' + esc(g.nombre) + (g.activo ? '' : ' <span class="tag off">Inactivo</span>') + '</h2>' +
         '<div class="sub">' + os.length + ' opciones · en ' + nprod + ' productos</div></div>' +
         '<div class="row"><button class="btn o s" data-eg="' + g.id + '" type="button">Editar grupo</button><button class="btn s" data-no="' + g.id + '" type="button">+ Opción</button></div></div>' +
         '<table><thead><tr><th>Opción</th><th class="num">Suplemento</th><th class="num">IVA</th><th>Imprime en</th><th>Estado</th></tr></thead><tbody>' +
@@ -176,6 +198,7 @@
         }).join('') || '<tr><td colspan="5" class="muted">Sin opciones.</td></tr>') + '</tbody></table></div>';
     }).join('');
     $('ca-body').innerHTML = html || '<div class="card muted">Nada encontrado.</div>';
+    plegables();
     var oById = idx(D.opts);
     each('#ca-body [data-o]', function (tr) { tr.addEventListener('click', function () { dlgOpcion(oById[tr.dataset.o], null); }); });
     each('#ca-body [data-eg]', function (b) { b.addEventListener('click', function () { dlgGrupo(by.grupo[b.dataset.eg]); }); });
