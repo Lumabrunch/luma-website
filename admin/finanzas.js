@@ -39,6 +39,7 @@
     if (st.tipo === 'tickets') return f.soort === 'ticket' || f.soort === 'bonnetje';
     if (st.tipo === 'caja') return f.soort === 'kassarapport';
     if (st.tipo === 'dudas') return duda(f);
+    if (st.tipo === 'gestor') return triDe(f) === tri;
     return true;
   }
   function visibles() {
@@ -65,7 +66,8 @@
       '<label>Estado<select id="fa-estado"><option value="">Todos</option><option value="nuevo">Nuevo</option><option value="revisado">Revisado</option><option value="enviado_gestor">Enviado a gestor</option></select></label>' +
       '<label style="flex:1 1 220px">Buscar<input id="fa-buscar" type="search" placeholder="Proveedor, número, concepto…"></label>' +
       '</div>' +
-      '<div class="card" id="fa-kpi"></div>' +
+      '<div class="card" id="fa-tri"></div>' +
+      '<div class="card" id="fa-kpi" style="margin-top:14px"></div>' +
       '<div class="card tbl" style="margin-top:14px"><h2 class="f">Por proveedor</h2><table class="fa-prov"><thead><tr><th>Proveedor</th><th class="num">Documentos</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th></tr></thead><tbody id="fa-prov"></tbody></table></div>' +
       '<div class="card tbl" style="margin-top:14px"><h2 class="f">Documentos</h2><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Concepto</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody id="fa-lista"></tbody></table></div>' +
       '<p class="muted">Los tickets de Mercadona no cuentan aparte: van en la factura mensual de Mercadona. Los informes de caja (SumUp) son ingresos, no gastos.</p>';
@@ -86,7 +88,79 @@
     }).join('');
   }
 
+  // ---------- Trimestre para el gestor ----------
+  // Para el gestor: todo lo que está en una carpeta de trimestre en Drive ("2026 › Q4", también "› Kassa & SumUp").
+  // No van: "Controleren" (por revisar), "Mercadona-tickets" (van en la factura mensual) ni "Privé".
+  var tri = null;
+  function triDe(f) { var m = /^(\d{4}) › (Q[1-4])/.exec(f.map || ''); return m ? m[1] + '-' + m[2] : null; }
+  function triTxt(t) { var p = t.split('-'); return p[1].replace('Q', '') + 'º trimestre ' + p[0]; }
+  function triDocs(t) { return D.filter(function (f) { return triDe(f) === t; }); }
+  function triDudas(t) { var p = t.split('-'); return D.filter(function (f) { return duda(f) && !triDe(f) && String(f.jaar) === p[0] && f.kwartaal === p[1]; }); }
+
+  function pintarTri() {
+    var lista = {}; D.forEach(function (f) { var t = triDe(f); if (t) lista[t] = true; });
+    var ts = Object.keys(lista).sort().reverse();
+    if (!tri || !lista[tri]) tri = ts[0] || null;
+    if (!tri) { $('fa-tri').innerHTML = '<h2 class="f">Trimestre para el gestor</h2><p class="muted">Todavía no hay documentos.</p>'; return; }
+    var ds = triDocs(tri), dudas = triDudas(tri);
+    var gastos = ds.filter(function (f) { return f.soort !== 'kassarapport'; }), caja = ds.filter(function (f) { return f.soort === 'kassarapport'; });
+    var sum = function (arr, k) { return arr.reduce(function (s, f) { return s + (Number(f[k]) || 0); }, 0); };
+    var enviados = ds.filter(function (f) { return f.estado === 'enviado_gestor'; }).length, faltan = ds.length - enviados;
+    $('fa-tri').innerHTML =
+      '<div class="row between"><h2 class="f" style="margin:0">Trimestre para el gestor</h2>' +
+      '<select id="fa-tri-sel" aria-label="Trimestre">' + ts.map(function (t) { return '<option value="' + t + '"' + (t === tri ? ' selected' : '') + '>' + triTxt(t) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="res-k">' +
+      '<div><div class="muted">Documentos</div><div class="n">' + ds.length + '</div></div>' +
+      '<div><div class="muted">Gastos (total)</div><div class="n">' + eur(sum(gastos, 'totaal')) + '</div></div>' +
+      '<div><div class="muted">IVA soportado</div><div class="n">' + eur(sum(gastos, 'iva_bedrag')) + '</div></div>' +
+      '<div><div class="muted">Informes de caja</div><div class="n">' + caja.length + '</div></div>' +
+      '<div><div class="muted">Enviados</div><div class="n">' + enviados + ' / ' + ds.length + '</div></div>' +
+      '</div>' +
+      (dudas.length ? '<p class="fa-duda" style="margin:12px 0 0">Hay ' + dudas.length + ' documento(s) de este trimestre por revisar. No están en la lista hasta que se revisen.</p>' : '') +
+      '<div class="row" style="margin-top:14px">' +
+      '<button class="btn o s" id="fa-tri-csv" type="button">Descargar lista (CSV)</button>' +
+      '<button class="btn o s" id="fa-tri-ver" type="button">Ver documentos</button>' +
+      (faltan ? '<button class="btn s" id="fa-tri-env" type="button">Marcar ' + faltan + ' como enviados al gestor</button>' : '<span class="tag ok">Todo enviado al gestor</span>') +
+      '</div>' +
+      '<p class="muted" style="margin:10px 0 0">Los PDF están en Drive, carpeta ' + esc(tri.replace('-', ' › ')) + '. El envío lo haces tú (o Hermes); aquí solo se marca.</p>';
+    $('fa-tri-sel').addEventListener('change', function () { tri = this.value; pintarTri(); });
+    $('fa-tri-csv').addEventListener('click', function () { csv(tri, ds); });
+    $('fa-tri-ver').addEventListener('click', function () {
+      st.mes = null; st.tipo = 'gestor'; st.estado = ''; st.buscar = '';
+      $('fa-mes').value = ''; $('fa-estado').value = ''; $('fa-buscar').value = '';
+      var o = $('fa-tipo').querySelector('option[value="gestor"]'); if (!o) { o = document.createElement('option'); o.value = 'gestor'; $('fa-tipo').appendChild(o); }
+      o.textContent = 'Gestor: ' + triTxt(tri); $('fa-tipo').value = 'gestor';
+      pintar(); $('fa-lista').scrollIntoView({ behavior: 'smooth' });
+    });
+    if (faltan) $('fa-tri-env').addEventListener('click', async function () {
+      if (!confirm('¿Marcar ' + faltan + ' documentos del ' + triTxt(tri) + ' como enviados al gestor?')) return;
+      var b = this, ids = ds.filter(function (f) { return f.estado !== 'enviado_gestor'; }).map(function (f) { return f.id; });
+      b.disabled = true;
+      try { await q(sb.from('facturas').update({ estado: 'enviado_gestor' }).in('id', ids)); ds.forEach(function (f) { f.estado = 'enviado_gestor'; }); }
+      catch (e) { A.fail(e); }
+      pintar();
+    });
+  }
+
+  function csv(t, ds) {
+    var cols = [['Fecha', function (f) { return fecha(f.factuurdatum); }], ['Tipo', function (f) { return SOORT[f.soort] || f.soort || ''; }],
+      ['Proveedor', function (f) { return f.leverancier || ''; }], ['Número', function (f) { return f.factuurnummer || ''; }],
+      ['Concepto', function (f) { return f.omschrijving || ''; }], ['Base', function (f) { return num(f.basis); }],
+      ['IVA', function (f) { return num(f.iva_bedrag); }], ['Tipo IVA', function (f) { return f.iva_tarief || ''; }],
+      ['Total', function (f) { return num(f.totaal); }], ['Carpeta', function (f) { return f.map || ''; }],
+      ['Archivo', function (f) { return f.bestand || ''; }], ['PDF', function (f) { return f.link || ''; }]];
+    function num(n) { return n == null ? '' : Number(n).toFixed(2).replace('.', ','); }
+    function cel(v) { v = String(v); if (/^[=+\-@]/.test(v) && !/^-?\d/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+    var orden = ds.slice().sort(function (a, b) { return String(a.factuurdatum).localeCompare(String(b.factuurdatum)); });
+    var txt = [cols.map(function (c) { return cel(c[0]); }).join(';')].concat(orden.map(function (f) { return cols.map(function (c) { return cel(c[1](f)); }).join(';'); })).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Luma-facturas-' + t + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
   function pintar() {
+    pintarTri();
     var vs = visibles();
     var suma = function (k) { return vs.reduce(function (s, f) { return s + (Number(f[k]) || 0); }, 0); };
     var porRevisar = vs.filter(duda).length, nuevos = vs.filter(function (f) { return f.estado === 'nuevo'; }).length;
