@@ -104,6 +104,7 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:14px;background:v
 .menu-categories a[aria-current=true]{background:var(--green);color:var(--paper)}
 
 .menu-link{text-align:center;padding:70px 0 80px}.menu-link h2{margin:12px 0 14px}.menu-link p:not(.eyebrow){max-width:30rem;margin:0 auto 24px;color:#46543d}
+.footer-legal{display:flex;gap:16px;flex-wrap:wrap}.footer-legal a,.footer-legal button{padding:8px 0;text-decoration:underline;text-underline-offset:4px}.footer-legal button{border:0;background:none;cursor:pointer}
 .newsletter-trigger{border:0;padding:8px 0;background:none;color:inherit;cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:4px}
 .newsletter-dialog{box-sizing:border-box;width:min(580px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:18px;border:1px solid #d9d9c9;border-radius:16px;background:#f7f3e8;color:#394a32}
 .newsletter-dialog::backdrop{background:#232d22ad}
@@ -119,7 +120,7 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:14px;background:v
 .nl-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
 .nl-submit{width:100%;cursor:pointer;font-size:1rem}.nl-submit[disabled]{opacity:.6;cursor:wait}
 .newsletter-dialog .nl-msg{min-height:1.2em;margin:10px 0 0;font-weight:600;color:#9b552e}
-.newsletter-dialog .nl-legal{margin:14px 6px 2px;font-size:.78rem;color:#6c7161}
+.newsletter-dialog .nl-legal a{text-decoration:underline}.newsletter-dialog .nl-legal{margin:14px 6px 2px;font-size:.78rem;color:#6c7161}
 .newsletter-dialog p{margin:8px 0;font-size:13px}
 
 .visit-directions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
@@ -127,6 +128,7 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:14px;background:v
 .visit-map{height:clamp(225px,34vw,280px)}
 </style>
 <link rel="stylesheet" href="../tostada-options.css">
+<script src="/meting.js" defer></script>
 </head>
 <body id="inicio">
 <a class="skip" href="#contenido">Skip to content</a>
@@ -211,8 +213,8 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:14px;background:v
   <a class="button" href="../carta/?lang=en">View the menu</a>
 </section>
 </main>
-<footer><div class="wrap footer"><strong>LUMA · BRUNCH &amp; COFFEE</strong><a class="text-link" href="https://www.instagram.com/lumabrunch/">@lumabrunch</a><button class="newsletter-trigger" id="newsletter-trigger" type="button" aria-haspopup="dialog">Want discounts and all the latest from Luma?</button></div></footer>
-<dialog id="newsletter" class="newsletter-dialog" aria-labelledby="nl-title">
+<footer><div class="wrap footer"><strong>LUMA · BRUNCH &amp; COFFEE</strong><a class="text-link" href="https://www.instagram.com/lumabrunch/">@lumabrunch</a><button class="newsletter-trigger" id="newsletter-trigger" type="button" aria-haspopup="dialog">Want discounts and all the latest from Luma?</button><span class="footer-legal"><a href="/en/privacy/">Privacy and cookies</a><button type="button" data-cookies hidden></button></span></div></footer>
+<dialog id="newsletter" class="newsletter-dialog" data-clarity-mask="true" aria-labelledby="nl-title">
   <form method="dialog" class="nl-top"><img class="nl-logo" src="../home-assets/luma-badge.webp" alt="Luma Brunch" width="84" height="111"><button class="newsletter-close" aria-label="Close" autofocus>×</button></form>
   <form class="nl-form" id="nl-form" novalidate>
     <h2 id="nl-title">A Luma moment<br><span>in your inbox.</span></h2>
@@ -228,7 +230,7 @@ dialog{border:1px solid var(--line);border-radius:12px;padding:14px;background:v
     <h2>Thank you! <span>💚</span></h2>
     <p>You are on the list. Our news will be with you soon.</p>
   </div>
-  <p class="nl-legal">Luma Brunch will only use your name and email to send you news and discounts. You can unsubscribe at any time via the link in our emails.</p>
+  <p class="nl-legal">Luma Brunch will only use your name and email to send you news and discounts. You can unsubscribe at any time via the link in our emails. <a href="/en/privacy/">Privacy and cookies</a></p>
 </dialog>
 <dialog id="photo-dialog" aria-labelledby="photo-title">
   <form method="dialog"><button class="button outline">Close</button></form>
