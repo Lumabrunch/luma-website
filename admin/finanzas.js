@@ -336,7 +336,7 @@
       if (e.tag === 'ok') { recib++; esper++; } else if (e.tag === 'warn' || e.txt.indexOf('Pendiente') === 0) esper++;
       if (e.falta) faltan++;
       var imp = g.importe == null ? '<span class="muted">—</span>' : (g.variable ? '~' : '') + eur(g.importe);
-      var pdf = e.fs.map(function (f) { return f.link ? '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">' + eur(f.totaal) + '</a>' : eur(f.totaal); }).join('<br>');
+      var pdf = e.fs.map(function (f) { return f.link && /^https:\/\/drive\.google\.com\//.test(f.link) ? '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">' + eur(f.totaal) + '</a>' : eur(f.totaal); }).join('<br>');
       return '<tr><td><b>' + esc(g.nombre) + '</b><div class="sub">' + esc([g.categoria, g.proveedor_match ? 'proveedor: ' + g.proveedor_match : ''].filter(Boolean).join(' · ')) + '</div>' +
         (g.nota ? '<div class="sub">' + esc(g.nota) + '</div>' : '') + '</td>' +
         '<td>' + PERIODO[g.periodicidad] + (g.dia ? '<div class="sub">hacia el día ' + g.dia + '</div>' : '') + '</td>' +
