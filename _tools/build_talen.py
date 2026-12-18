@@ -46,9 +46,9 @@ T = [
  ('<a class="button" href="carta/">Descubre la carta</a><a class="text-link" href="#visitanos">Ven a conocernos</a>',
   '<a class="button" href="carta/">See the menu</a><a class="text-link" href="#visitanos">Come and visit</a>',
   '<a class="button" href="carta/">Bekijk de menukaart</a><a class="text-link" href="#visitanos">Kom langs</a>'),
- ('alt="Letrero luminoso de Luma Brunch en el interior del local, Benijófar"',
-  'alt="Luma Brunch neon sign inside the café, Benijófar"',
-  'alt="Neonbord van Luma Brunch binnen in de zaak, Benijófar"'),
+ ('alt="Dos manos sostienen un matcha frío y un café con hielo de Luma Brunch"',
+  'alt="Two hands hold an iced matcha and an iced coffee from Luma Brunch"',
+  'alt="Twee handen houden een ijsmatcha en een ijskoffie van Luma Brunch vast"'),
  # --- welkom ---
  ('<p class="eyebrow">Bienvenido a Luma</p>', '<p class="eyebrow">Welcome to Luma</p>', '<p class="eyebrow">Welkom bij Luma</p>'),
  ('Siéntate. Respira.<br>Disfruta de la pausa.', 'Sit down. Breathe.<br>Enjoy the pause.', 'Ga zitten. Adem in.<br>Geniet van de pauze.'),
@@ -105,6 +105,8 @@ T = [
   'Luma Brunch gebruikt je naam en e-mailadres alleen om je nieuws en kortingen te sturen. Je kunt je altijd afmelden via de link in onze e-mails.'),
  ('aria-label="Cerrar"', 'aria-label="Close"', 'aria-label="Sluiten"'),
  ('<button class="button outline">Cerrar</button>', '<button class="button outline">Close</button>', '<button class="button outline">Sluiten</button>'),
+ # --- privacy ---
+ ('<a href="/privacidad/">Privacidad y cookies</a>', '<a href="/en/privacy/">Privacy and cookies</a>', '<a href="/nl/privacy/">Privacy en cookies</a>'),
  # --- scripts ---
  ('"Abrimos mañana a las 09:00"', '"Open tomorrow at 09:00"', '"Morgen open om 09:00"'),
  ('"Abrimos hoy a las 09:00"', '"Open today at 09:00"', '"Vandaag open om 09:00"'),
