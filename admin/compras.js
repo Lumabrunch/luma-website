@@ -53,7 +53,9 @@
     products = [];
     reviewRecords.clear();
     document.getElementById('compras-products').replaceChildren();
-    document.getElementById('compras-product-detail').replaceChildren();
+    var detail = document.getElementById('compras-product-detail');
+    if (detail.open) detail.close();
+    detail.replaceChildren();
     document.getElementById('compras-product-message').textContent = '';
     document.getElementById('compras-prices').replaceChildren();
     document.getElementById('compras-month-message').textContent = '';
@@ -313,30 +315,33 @@
     return link;
   }
 
-  function chartHistory(rows, unit) {
+  function chartHistory(rows, unit, width, field) {
     var canvas = element('canvas');
-    canvas.width = 920;
-    canvas.height = 260;
+    var height = 230;
+    var ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
     canvas.style.width = '100%';
     canvas.style.height = 'auto';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Evolución del precio pagado en euros por ' + unit);
+    canvas.setAttribute('aria-label', 'Evolución del precio ' + (field === 'prijs_incl_iva' ? 'con' : 'sin') + ' IVA en euros por ' + unit);
     var context = canvas.getContext('2d');
+    context.scale(ratio, ratio);
     var values = rows.slice().reverse().map(function (row) {
-      return [Date.parse(row.aankoopdatum), Number(row.prijs)];
+      return [Date.parse(row.aankoopdatum), Number(row[field])];
     });
     var first = values[0][0];
     var last = values[values.length - 1][0];
     var minimum = values.reduce(function (a, point) { return Math.min(a, point[1]); }, Infinity);
     var maximum = values.reduce(function (a, point) { return Math.max(a, point[1]); }, -Infinity);
     var span = maximum - minimum;
-    var startX = 105, endX = 895, startY = 25, endY = 210;
+    var startX = 66, endX = width - 12, startY = 18, endY = height - 36;
     var theme = getComputedStyle(document.getElementById('t-compras'));
-    context.font = '17px sans-serif';
+    context.font = '13px sans-serif';
     function position(point) {
       return [
         last === first ? (startX + endX) / 2 : startX + (point[0] - first) / (last - first) * (endX - startX),
-        span === 0 ? (startY + endY) / 2 : endY - (point[1] - minimum) / span * (endY - startY),
+        span === 0 ? (startY + endY) / 2 : endY - 8 - (point[1] - minimum) / span * (endY - 8 - startY),
       ];
     }
     context.fillStyle = theme.color;
@@ -348,16 +353,16 @@
     context.lineTo(endX, endY);
     context.stroke();
     context.globalAlpha = 1;
-    context.fillText(formatPrice.format(maximum), 8, span === 0 ? (startY + endY) / 2 : startY + 6);
-    if (span !== 0) context.fillText(formatPrice.format(minimum), 8, endY);
-    context.fillText(displayDate(rows[rows.length - 1].aankoopdatum), startX, 242);
+    context.fillText(formatMoney.format(maximum), 4, position([first, maximum])[1] + 4);
+    if (span !== 0) context.fillText(formatMoney.format(minimum), 4, position([first, minimum])[1] + 4);
+    context.fillText(displayDate(rows[rows.length - 1].aankoopdatum), startX, height - 12);
     if (first !== last) {
       context.textAlign = 'right';
-      context.fillText(displayDate(rows[0].aankoopdatum), endX, 242);
+      context.fillText(displayDate(rows[0].aankoopdatum), endX, height - 12);
     }
     context.strokeStyle = theme.getPropertyValue('--terracota').trim() || '#9d4f3d';
     context.fillStyle = context.strokeStyle;
-    context.lineWidth = 3;
+    context.lineWidth = 2;
     context.beginPath();
     values.forEach(function (point, index) {
       var xy = position(point);
@@ -368,7 +373,7 @@
     values.forEach(function (point) {
       var xy = position(point);
       context.beginPath();
-      context.arc(xy[0], xy[1], 3, 0, Math.PI * 2);
+      context.arc(xy[0], xy[1], 3.5, 0, Math.PI * 2);
       context.fill();
     });
     return canvas;
@@ -387,102 +392,174 @@
     return date.toISOString().slice(0, 10);
   }
 
+  // Compra más cercana a la misma fecha del año anterior (máximo 45 días de diferencia).
+  function yearAgo(rows) {
+    var target = Date.parse(rangeStart(rows[0].aankoopdatum, 12));
+    var best = null;
+    rows.forEach(function (row) {
+      var distance = Math.abs(Date.parse(row.aankoopdatum) - target);
+      if (distance <= 45 * 864e5 && (!best || distance < best.distance)) best = { row: row, distance: distance };
+    });
+    return best && best.row;
+  }
+
+  function sameVariant(a, b) {
+    return a.leverancier === b.leverancier && a.eenheid === b.eenheid && a.formaat === b.formaat;
+  }
+
   async function showHistory(product) {
     var current = ++historyVersion;
     var panel = document.getElementById('compras-product-detail');
-    var title = element('h3', product.productnaam);
-    var since = element('input');
-    var until = element('input');
-    since.type = 'date';
-    until.type = 'date';
-    var sinceLabel = element('label', 'Desde ');
-    var untilLabel = element('label', 'Hasta ');
-    sinceLabel.append(since);
-    untilLabel.append(until);
-    var controls = element('div');
-    controls.className = 'row';
-    var range = element('select');
-    [['all', 'Todo'], ['year', 'Este año'], ['previousYear', 'Año anterior'], ['30', 'Últimos 30 días'], ['3', 'Últimos 3 meses'],
-      ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses'], ['custom', 'Personalizado']]
-      .forEach(function (option) {
-        var item = element('option', option[1]);
-        item.value = option[0];
-        range.append(item);
-      });
-    var rangeLabel = element('label', 'Periodo ');
-    rangeLabel.append(range);
-    controls.append(rangeLabel, sinceLabel, untilLabel);
+    var title = element('h2', product.productnaam);
+    title.id = 'compras-history-title';
+    var close = element('button', 'Cerrar');
+    close.type = 'button';
+    close.className = 'btn o s';
+    close.onclick = function () { panel.close(); };
+    var head = element('div');
+    head.className = 'row between';
+    head.append(title, close);
     var body = element('div');
-    body.setAttribute('role', 'status');
-    panel.replaceChildren(title, controls, body);
+    body.append(element('p', 'Cargando historial…'));
+    panel.replaceChildren(head, body);
+    panel.onclick = function (event) { if (event.target === panel) panel.close(); };
+    if (!panel.open) panel.showModal();
 
-    async function load() {
-      var request = ++historyVersion;
-      current = request;
-      if (since.value && until.value && since.value > until.value) {
-        body.replaceChildren(element('p', 'Selecciona un intervalo de fechas válido.'));
-        return;
-      }
-      body.replaceChildren(element('p', 'Cargando historial…'));
-      try {
-        var result = await client.rpc('inkoop_producthistorie', {
-          p_product_id: product.product_id, p_vanaf: since.value || null, p_tot: until.value || null,
-        });
-        if (request !== historyVersion) return;
-        if (result.error) throw result.error;
-        var rows = result.data || [];
-        if (!rows.length) {
-          body.replaceChildren(element('p', 'No hay precios comparables en este intervalo.'));
-          return;
-        }
-        var table = element('table');
-        var head = table.createTHead().insertRow();
-        ['Fecha de compra', 'Proveedor', 'Cantidad', 'Precio pagado', 'Coste neto', 'Documento'].forEach(function (name) {
-          var cell = element('th', name);
-          cell.scope = 'col';
-          head.append(cell);
-        });
-        var group = table.createTBody();
-        var unit = unitLabels[product.eenheid] || product.eenheid;
-        rows.forEach(function (item) {
-          var row = group.insertRow();
-          appendCells(row, [displayDate(item.aankoopdatum), item.leverancier,
-            formatNumber(item.hoeveelheid, formatValue, ' ' + unit),
-            formatNumber(item.prijs, formatPrice, '/' + unit), formatNumber(item.netto_kosten, formatMoney)]);
-          var source = row.insertCell();
-          if (item.drive_id) source.append(driveLink(item.drive_id));
-        });
-        var wrap = element('div');
-        wrap.className = 'card tbl';
-        wrap.append(table);
-        body.replaceChildren(chartHistory(rows, unit), wrap);
-      } catch (error) {
-        if (request === historyVersion) body.replaceChildren(element('p', 'No se pudo cargar el historial.'));
-      }
+    var history;
+    try {
+      var result = await client.rpc('inkoop_prijshistorie', { p_productnaam: product.productnaam, p_peildatum: madridDate() });
+      if (current !== historyVersion) return;
+      if (result.error) throw result.error;
+      history = result.data || [];
+    } catch (error) {
+      if (current === historyVersion) body.replaceChildren(element('p', 'No se pudo cargar el historial.'));
+      return;
+    }
+    var selected = history.find(function (row) {
+      return row.leverancier === product.leverancier && row.eenheid === product.eenheid &&
+        row.aankoopdatum === product.aankoopdatum && Number(row.prijs_ex_iva) === Number(product.prijs_ex_iva);
+    }) || history[0];
+    if (!selected) {
+      body.replaceChildren(element('p', 'Todavía no hay compras de este producto.'));
+      return;
     }
 
-    range.onchange = function () {
-      if (range.value !== 'custom') {
-        var lastDay = madridDate();
-        var year = Number(lastDay.slice(0, 4));
-        if (range.value === 'year' || range.value === 'previousYear') {
-          var selectedYear = range.value === 'year' ? year : year - 1;
-          since.value = selectedYear + '-01-01';
-          until.value = selectedYear === year ? lastDay : selectedYear + '-12-31';
-        } else {
-          since.value = range.value === 'all' ? '' : rangeStart(lastDay, range.value === '30' ? 0 : Number(range.value));
-          until.value = range.value === 'all' ? '' : lastDay;
-        }
+    // La primera fila de cada variante es su última compra.
+    var variants = [];
+    history.forEach(function (row) {
+      if (!variants.some(function (item) { return sameVariant(item, row); })) variants.push(row);
+    });
+    var controls = element('div');
+    controls.className = 'row';
+    var variantSelect = element('select');
+    variants.forEach(function (row, index) {
+      var option = element('option');
+      option.value = index;
+      option.selected = sameVariant(row, selected);
+      variantSelect.append(option);
+    });
+    if (variants.length > 1) {
+      var variantLabel = element('label', 'Proveedor ');
+      variantLabel.append(variantSelect);
+      controls.append(variantLabel);
+    }
+    var taxSelect = element('select');
+    [['prijs_incl_iva', 'Con IVA'], ['prijs_ex_iva', 'Sin IVA']].forEach(function (option) {
+      var item = element('option', option[1]);
+      item.value = option[0];
+      taxSelect.append(item);
+    });
+    var taxLabel = element('label', 'Precio ');
+    taxLabel.append(taxSelect);
+    controls.append(taxLabel);
+    var range = element('select');
+    [['all', 'Todo'], ['year', 'Este año'], ['previousYear', 'Año anterior'],
+      ['3', 'Últimos 3 meses'], ['12', 'Últimos 12 meses']].forEach(function (option) {
+      var item = element('option', option[1]);
+      item.value = option[0];
+      range.append(item);
+    });
+    var rangeLabel = element('label', 'Periodo ');
+    rangeLabel.append(range);
+    controls.append(rangeLabel);
+    var content = element('div');
+    content.setAttribute('role', 'status');
+    body.replaceChildren(controls, content);
+
+    function render() {
+      var field = taxSelect.value;
+      variants.forEach(function (row, index) {
+        variantSelect.options[index].textContent = row.leverancier + ' · ' + formatMoney.format(row[field]) + '/' +
+          (unitLabels[row.eenheid] || row.eenheid) + ' (' + displayDate(row.aankoopdatum) + ')';
+      });
+      var variant = variants[Number(variantSelect.value)];
+      var all = history.filter(function (row) { return sameVariant(row, variant); });
+      var unit = unitLabels[variant.eenheid] || variant.eenheid;
+      var today = madridDate();
+      var year = Number(today.slice(0, 4));
+      var since = '', until = '9999';
+      if (range.value === 'year') since = year + '-01-01';
+      else if (range.value === 'previousYear') { since = (year - 1) + '-01-01'; until = (year - 1) + '-12-31'; }
+      else if (range.value !== 'all') since = rangeStart(today, Number(range.value));
+      var rows = all.filter(function (row) { return row.aankoopdatum >= since && row.aankoopdatum <= until; });
+      var prices = all.map(function (row) { return Number(row[field]); });
+      var lowest = Math.min.apply(null, prices), highest = Math.max.apply(null, prices);
+      var before = yearAgo(all);
+
+      var facts = element('dl');
+      facts.className = 'compras-facts';
+      var beforeText = 'Aún sin datos';
+      if (before) {
+        var difference = (prices[0] - before[field]) / before[field] * 100;
+        beforeText = formatNumber(before[field], formatMoney, '/' + unit) + ' (' + displayDate(before.aankoopdatum) +
+          '); ahora ' + formatPercent.format(difference) + '%';
       }
-      if (current === historyVersion) load();
-    };
-    since.onchange = until.onchange = function () {
-      range.value = 'custom';
-      if (current === historyVersion) load();
-    };
-    title.tabIndex = -1;
-    title.focus();
-    await load();
+      [['Última compra', formatNumber(prices[0], formatMoney, '/' + unit) + ' (' + displayDate(all[0].aankoopdatum) + ')'],
+        ['Hace un año', beforeText],
+        ['Más bajo', formatNumber(lowest, formatMoney, '/' + unit)],
+        ['Más alto', formatNumber(highest, formatMoney, '/' + unit)]].forEach(function (item) {
+        var fact = element('div');
+        fact.append(element('dt', item[0]), element('dd', item[1]));
+        facts.append(fact);
+      });
+      content.replaceChildren(facts);
+      if (variant.eenheid === 'verpakking' && highest > 2 * lowest) {
+        content.append(element('p', 'Ojo: importe por compra, sin peso guardado. Puede subir o bajar por la cantidad, no por el precio.'));
+      }
+      if (!rows.length) {
+        content.append(element('p', 'No hay compras en este periodo.'));
+        return;
+      }
+      var chart = element('div');
+      content.append(chart);
+      chart.append(chartHistory(rows, unit, Math.max(260, chart.clientWidth), field));
+      var table = element('table');
+      var header = table.createTHead().insertRow();
+      ['Fecha', 'Cantidad', 'Con IVA', 'Sin IVA', 'Coste sin IVA'].forEach(function (name) {
+        var cell = element('th', name);
+        cell.scope = 'col';
+        header.append(cell);
+      });
+      var group = table.createTBody();
+      rows.forEach(function (item) {
+        appendCells(group.insertRow(), [displayDate(item.aankoopdatum),
+          formatNumber(item.hoeveelheid, formatValue, ' ' + unit),
+          formatNumber(item.prijs_incl_iva, formatMoney, '/' + unit) + (item.iva_bron === 'geschat' ? ' *' : ''),
+          formatNumber(item.prijs_ex_iva, formatMoney, '/' + unit),
+          formatNumber(item.kosten_ex_iva, formatMoney)]);
+      });
+      var wrap = element('div');
+      wrap.className = 'tbl';
+      wrap.append(table);
+      content.append(wrap);
+      if (rows.some(function (item) { return item.iva_bron === 'geschat'; })) {
+        var note = element('p', '* IVA estimado');
+        note.className = 'muted';
+        content.append(note);
+      }
+    }
+    variantSelect.onchange = taxSelect.onchange = range.onchange = render;
+    render();
   }
 
   // Categorías cerradas al abrir la página; se abren una a una (o todas al buscar).
@@ -538,7 +615,11 @@
       categoryRows.push(row);
       row.hidden = !categoryExpanded;
       var name = row.insertCell();
-      name.append(element('span', product.productnaam));
+      var open = element('button', product.productnaam);
+      open.type = 'button';
+      open.title = 'Ver historial de precios';
+      open.onclick = function () { showHistory(product); };
+      name.append(open);
       if (product.verpakking) name.append(element('br'), element('small', product.verpakking));
       var unit = unitLabels[product.eenheid] || product.eenheid;
       appendCells(row, [product.leverancier || '—', unit]);
@@ -569,10 +650,6 @@
       products = result.data || [];
       search.disabled = false;
       renderProducts();
-      var requested = new URLSearchParams(location.search).get('producto');
-      if (!requested || document.getElementById('t-compras').classList.contains('hidden')) return;
-      var product = products.find(function (item) { return String(item.product_id) === requested; });
-      if (product && !document.getElementById('compras-product-detail').hasChildNodes()) showHistory(product);
     } catch (error) {
       if (current === productVersion) message.textContent = 'No se pudieron cargar los productos.';
     }
