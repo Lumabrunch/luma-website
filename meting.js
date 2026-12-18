@@ -5,7 +5,7 @@
    Eigen bezoek uitsluiten: open één keer luma-brunch.es/?medir=no (weer aan: ?medir=si). */
 (() => {
   'use strict';
-  const ID = { ga: '', clarity: '' };   // ga: 'G-XXXXXXXXXX', clarity: project-ID
+  const ID = { ga: 'G-TED2TE7Q6T', clarity: 'zuzou8m8uu' };   // ga: 'G-XXXXXXXXXX', clarity: project-ID
 
   // Alleen lokaal: test-ID's, bv. localStorage 'luma-meting-test' = {"ga":"G-TEST","clarity":"test"}
   if (location.hostname === 'localhost') {

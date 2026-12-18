@@ -6,8 +6,8 @@ import html, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 DATOS = {
-    'titular': 'PENDIENTE: nombre o razón social',
-    'nif': 'PENDIENTE: NIF',
+    'titular': 'Hendrik Lugters',
+    'nif': 'Y3383258H',
     'email': 'lumabenijofar@hotmail.com',
     'fecha': '2026-12-18',
 }
